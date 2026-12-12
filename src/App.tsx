@@ -39,6 +39,7 @@ import type {
   VolcanoStatus,
 } from './types/tactical';
 import { useFieldReports, ReportsPanel, CreateReportModal } from './features/field-reports';
+import { EvacuationPage } from './features/evacuation';
 
 function formatDateTimeWib(date: Date): string {
   const datePart = date.toLocaleDateString('id-ID', {
@@ -103,6 +104,7 @@ export function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Desktop panel state & Mobile bottom-sheet state (agar peta mobile bebas halangan saat awal)
+  const [activeView, setActiveView] = useState<'peta' | 'evakuasi'>('peta');
   const [showDesktopRightPanel, setShowDesktopRightPanel] = useState<boolean>(true);
   const [mobileSheet, setMobileSheet] = useState<'none' | 'controls' | 'reports'>('none');
 
@@ -576,6 +578,40 @@ export function App() {
             {dateTimeWib}
           </div>
 
+          {/* Navigasi Peta / Evakuasi — Irsyad */}
+          <div
+            role="tablist"
+            aria-label="Tampilan utama Pandu"
+            className="inline-flex items-center gap-1 rounded-lg border border-cmd-steel bg-cmd-well p-0.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeView === 'peta'}
+              onClick={() => setActiveView('peta')}
+              className={`tactical-focus cursor-pointer min-h-[48px] px-3 rounded-md text-xs font-bold transition-opacity duration-150 ${
+                activeView === 'peta'
+                  ? 'bg-cmd-navy text-cmd-ivory'
+                  : 'text-ink-primary hover:opacity-80'
+              }`}
+            >
+              Peta
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeView === 'evakuasi'}
+              onClick={() => setActiveView('evakuasi')}
+              className={`tactical-focus cursor-pointer min-h-[48px] px-3 rounded-md text-xs font-bold transition-opacity duration-150 ${
+                activeView === 'evakuasi'
+                  ? 'bg-cmd-navy text-cmd-ivory'
+                  : 'text-ink-primary hover:opacity-80'
+              }`}
+            >
+              Evakuasi
+            </button>
+          </div>
+
           {/* Auth Button — Mervin */}
           <button
             type="button"
@@ -606,7 +642,15 @@ export function App() {
         </div>
       </header>
 
-      {/* MAIN TACTICAL MAP WORKSPACE + FLOATING LEFT/RIGHT PANELS */}
+      {/* MAIN TACTICAL MAP WORKSPACE OR EVACUATION VIEW */}
+      {activeView === 'evakuasi' ? (
+        <main className="relative flex-1 min-h-0 w-full overflow-hidden">
+          <EvacuationPage
+            isOffline={isOffline}
+            externalFieldReports={fieldReports}
+          />
+        </main>
+      ) : (
       <main className="relative flex-1 min-h-0 w-full overflow-hidden">
         {/* FULL-BLEED MAP CANVAS */}
         <div className="absolute inset-0 z-0">
@@ -818,6 +862,7 @@ export function App() {
           </button>
         )}
       </main>
+      )}
 
       {/* ONE-TAP REPORT MODAL */}
       <OneTapReportModal
