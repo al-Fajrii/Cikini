@@ -97,6 +97,60 @@ export interface MagmaGroundMovementItem {
   source: string;
 }
 
+export interface MagmaLoginResponse {
+  token: string;
+  type: string;
+  days_remaining: number;
+  expired_at: string;
+}
+
+export interface MagmaVarListItem {
+  ga_code: string;
+  smithsonian_id: number;
+  ga_nama_gapi: string;
+  ga_kab_gapi: string;
+  ga_prov_gapi: string;
+  ga_koter_gapi: string;
+  ga_elev_gapi: number;
+  ga_lon_gapi: number;
+  ga_lat_gapi: number;
+  ga_status: 1 | 2 | 3 | 4;
+  has_vona: boolean;
+  url: string;
+  since: {
+    date: string;
+    timezone_type: number;
+    timezone: string;
+  };
+}
+
+export interface MagmaStatusLevelBucket {
+  level: 1 | 2 | 3 | 4;
+  status: string;
+  jumlah: number;
+  daftar_gunungapi: string[];
+}
+
+export interface MagmaVolcanoListStatusResponse {
+  url: string;
+  latest: MagmaStatusLevelBucket[];
+}
+
+export interface MagmaPressReleaseItem {
+  id: string;
+  title: string;
+  route?: string;
+  letter_number?: string;
+  date: string;
+  author?: string;
+  volcano: {
+    code: string;
+    name: string;
+  };
+  thumbnail?: string;
+  detail_url: string;
+}
+
 export interface MagmaAdapterResult<T> {
   ok: boolean;
   data: T;

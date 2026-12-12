@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { createMagmaStatusHandler } from '../../../api/magma/status.ts';
 import {
   HazardZoneAuthorizationError,
   MAX_GEOJSON_POINTS,
@@ -12,13 +13,16 @@ import {
   fetchWithValidation,
   formatCacheStaleLabel,
   getActiveZones,
+  mapMagmaVolcanoToStatus,
   validateExistingHazardZones,
   validateExistingVolcanoStatus,
   validateHazardZonePayload,
   validateMagmaGroundMovementList,
+  validateMagmaLoginResponse,
+  validateMagmaPressReleaseResponse,
   validateMagmaVar,
-  validateMagmaVolcanoList,
-  validateMagmaVolcanoStatusList,
+  validateMagmaVarListResponse,
+  validateMagmaVolcanoListStatusResponse,
   validatePolygonGeometry,
   type ValidatedHazardZoneRecord,
 } from '../../../src/features/hazard-map/server.ts';
@@ -31,12 +35,16 @@ function readMockJson(filename: string): unknown {
 
 const FIXED_NOW = new Date('2026-12-12T06:30:00Z');
 
-test('mocks/magma JSON fixtures pass schema validation', () => {
-  const volcanoes = validateMagmaVolcanoList(readMockJson('volcano-list.json'));
+test('mocks/magma JSON fixtures pass official MAGMA v2 schema validation', () => {
+  const volcanoes = validateMagmaVarListResponse(readMockJson('volcano-list.json'));
   assert.ok(volcanoes && volcanoes.length >= 1);
+  assert.equal(volcanoes[0]?.ga_code, 'MER');
 
-  const statuses = validateMagmaVolcanoStatusList(readMockJson('volcano-status.json'));
-  assert.ok(statuses && statuses[0]?.code === 'MER');
+  const statusList = validateMagmaVolcanoListStatusResponse(readMockJson('volcano-status.json'));
+  assert.ok(statusList && statusList.latest.length === 4);
+
+  const pressReleases = validateMagmaPressReleaseResponse(readMockJson('press-release.json'));
+  assert.ok(pressReleases && pressReleases.length >= 1);
 
   const varItem = validateMagmaVar(readMockJson('volcano-var-merapi.json'));
   assert.ok(varItem && varItem.alertLevel === 'Level III SIAGA');
@@ -48,6 +56,14 @@ test('mocks/magma JSON fixtures pass schema validation', () => {
 
   const zones = validateHazardZonePayload(readMockJson('hazard-zones.json'));
   assert.ok(zones && zones.length === 3);
+
+  const loginSample = validateMagmaLoginResponse({
+    token: 'sample-jwt-token',
+    type: 'Bearer',
+    days_remaining: 1,
+    expired_at: '2026-12-13 00:00:00',
+  });
+  assert.ok(loginSample && loginSample.type === 'Bearer');
 });
 
 test('I-MGM-01: invalid MAGMA response does not overwrite previous valid data', async () => {
@@ -300,4 +316,91 @@ test('manual hazard zone validates GeoJSON Polygon and deactivates without delet
 test('formatCacheStaleLabel formats HH.mm WIB according to TDD 6.2', () => {
   const label = formatCacheStaleLabel('2026-12-12T06:30:00Z');
   assert.equal(label, 'Data lama, diperbarui pukul 13.30');
+});
+
+test('api/magma/status handler authenticates via stakeholder login and maps Merapi status', async () => {
+  const varListMock = readMockJson('volcano-list.json');
+  let sawAuthHeader = false;
+  let sawLoginCall = false;
+
+  const mockFetcher: typeof fetch = async (input, init) => {
+    const url = typeof input === 'string' ? input : input.toString();
+    if (url.includes('/api/login/stakeholder')) {
+      sawLoginCall = true;
+      assert.ok(url.includes('app_id=test-app-id'));
+      assert.ok(url.includes('secret_key=test-secret'));
+      return new Response(
+        JSON.stringify({
+          token: 'fresh-bearer-token',
+          type: 'Bearer',
+          days_remaining: 1,
+          expired_at: '2026-12-13 00:00:00',
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    if (url.endsWith('/api/v2/volcano/var')) {
+      const headers = new Headers(init?.headers);
+      if (headers.get('Authorization') === 'Bearer fresh-bearer-token') {
+        sawAuthHeader = true;
+      }
+      return new Response(JSON.stringify(varListMock), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    return new Response('Not found', { status: 404 });
+  };
+
+  const handler = createMagmaStatusHandler({
+    env: {
+      MAGMA_BASE_URL: 'https://vsi.esdm.go.id/data',
+      MAGMA_APP_ID: 'test-app-id',
+      MAGMA_APP_SECRET: 'test-secret',
+    },
+    fetcher: mockFetcher,
+    now: () => FIXED_NOW,
+  });
+
+  const res = await handler(new Request('https://pandu.local/api/magma/status?code=MER'));
+  assert.equal(res.status, 200);
+  assert.equal(sawLoginCall, true);
+  assert.equal(sawAuthHeader, true);
+
+  const payload = (await res.json()) as VolcanoStatus;
+  assert.equal(payload.name, 'Gunung Merapi');
+  assert.equal(payload.alertLevel, 'Level III SIAGA');
+  assert.deepEqual(payload.coordinates, [110.442, -7.542]);
+  assert.equal(payload.updatedAt, FIXED_NOW.toISOString());
+
+  const volcanoes = validateMagmaVarListResponse(varListMock);
+  assert.ok(volcanoes);
+  const directMapped = mapMagmaVolcanoToStatus(volcanoes[0], payload, FIXED_NOW);
+  assert.equal(directMapped.alertLevel, 'Level III SIAGA');
+});
+
+test('I-MGM-01: api/magma/status returns 502 without leaking upstream payload when invalid', async () => {
+  const invalidUpstreamFetcher: typeof fetch = async () =>
+    new Response(JSON.stringify([{ invalid: 'secret-leak-check' }]), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+
+  const handler = createMagmaStatusHandler({
+    env: {
+      MAGMA_BASE_URL: 'https://vsi.esdm.go.id/data',
+      MAGMA_TOKEN: 'static-token',
+    },
+    fetcher: invalidUpstreamFetcher,
+    now: () => FIXED_NOW,
+  });
+
+  const res = await handler(new Request('https://pandu.local/api/magma/status?code=MER'));
+  assert.equal(res.status, 502);
+  const bodyText = await res.text();
+  assert.ok(!bodyText.includes('secret-leak-check'));
+  assert.ok(!bodyText.includes('static-token'));
+
+  const badCodeRes = await handler(new Request('https://pandu.local/api/magma/status?code=../x'));
+  assert.equal(badCodeRes.status, 400);
 });

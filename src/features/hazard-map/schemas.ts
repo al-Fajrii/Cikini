@@ -4,8 +4,13 @@ import {
   isValidLatLng,
   type HazardKind,
   type MagmaGroundMovementItem,
+  type MagmaLoginResponse,
+  type MagmaPressReleaseItem,
+  type MagmaStatusLevelBucket,
   type MagmaVarItem,
+  type MagmaVarListItem,
   type MagmaVolcanoItem,
+  type MagmaVolcanoListStatusResponse,
   type MagmaVolcanoStatusItem,
   type ValidatedHazardZoneRecord,
   type ZoneDataSource,
@@ -409,4 +414,195 @@ export function validateExistingHazardZones(raw: unknown): HazardZoneRecord[] | 
   }
 
   return result;
+}
+
+export function validateMagmaLoginResponse(raw: unknown): MagmaLoginResponse | null {
+  if (!isRecord(raw)) return null;
+  if (
+    !isNonEmptyString(raw.token, 4096) ||
+    !isNonEmptyString(raw.type, 40) ||
+    typeof raw.days_remaining !== 'number' ||
+    !Number.isFinite(raw.days_remaining) ||
+    !isNonEmptyString(raw.expired_at, 60)
+  ) {
+    return null;
+  }
+
+  return {
+    token: raw.token,
+    type: raw.type,
+    days_remaining: raw.days_remaining,
+    expired_at: raw.expired_at,
+  };
+}
+
+/**
+ * Validasi respons resmi GET /api/v2/volcano/var (array status 69 gunung api).
+ */
+export function validateMagmaVarListResponse(raw: unknown): MagmaVarListItem[] | null {
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const items: MagmaVarListItem[] = [];
+
+  for (const entry of raw) {
+    if (!isRecord(entry) || !isRecord(entry.since)) return null;
+    if (
+      !isNonEmptyString(entry.ga_code, 20) ||
+      typeof entry.smithsonian_id !== 'number' ||
+      !Number.isFinite(entry.smithsonian_id) ||
+      !isNonEmptyString(entry.ga_nama_gapi, 120) ||
+      !isNonEmptyString(entry.ga_kab_gapi, 160) ||
+      !isNonEmptyString(entry.ga_prov_gapi, 160) ||
+      !isNonEmptyString(entry.ga_koter_gapi, 160) ||
+      typeof entry.ga_elev_gapi !== 'number' ||
+      !Number.isFinite(entry.ga_elev_gapi) ||
+      typeof entry.ga_lon_gapi !== 'number' ||
+      typeof entry.ga_lat_gapi !== 'number' ||
+      !isValidLatLng({ lat: entry.ga_lat_gapi, lng: entry.ga_lon_gapi }) ||
+      typeof entry.ga_status !== 'number' ||
+      !Number.isInteger(entry.ga_status) ||
+      entry.ga_status < 1 ||
+      entry.ga_status > 4 ||
+      typeof entry.has_vona !== 'boolean' ||
+      !isNonEmptyString(entry.url, 300) ||
+      !isNonEmptyString(entry.since.date, 40) ||
+      typeof entry.since.timezone_type !== 'number' ||
+      !isNonEmptyString(entry.since.timezone, 80)
+    ) {
+      return null;
+    }
+
+    items.push({
+      ga_code: entry.ga_code,
+      smithsonian_id: entry.smithsonian_id,
+      ga_nama_gapi: entry.ga_nama_gapi,
+      ga_kab_gapi: entry.ga_kab_gapi,
+      ga_prov_gapi: entry.ga_prov_gapi,
+      ga_koter_gapi: entry.ga_koter_gapi,
+      ga_elev_gapi: entry.ga_elev_gapi,
+      ga_lon_gapi: entry.ga_lon_gapi,
+      ga_lat_gapi: entry.ga_lat_gapi,
+      ga_status: entry.ga_status as 1 | 2 | 3 | 4,
+      has_vona: entry.has_vona,
+      url: entry.url,
+      since: {
+        date: entry.since.date,
+        timezone_type: entry.since.timezone_type,
+        timezone: entry.since.timezone,
+      },
+    });
+  }
+
+  return items;
+}
+
+/**
+ * Validasi respons resmi GET /api/v2/volcano/list/status.
+ */
+export function validateMagmaVolcanoListStatusResponse(
+  raw: unknown
+): MagmaVolcanoListStatusResponse | null {
+  if (!isRecord(raw) || !isNonEmptyString(raw.url, 200) || !Array.isArray(raw.latest)) {
+    return null;
+  }
+
+  const latest: MagmaStatusLevelBucket[] = [];
+  for (const bucket of raw.latest) {
+    if (!isRecord(bucket)) return null;
+    if (
+      typeof bucket.level !== 'number' ||
+      !Number.isInteger(bucket.level) ||
+      bucket.level < 1 ||
+      bucket.level > 4 ||
+      !isNonEmptyString(bucket.status, 80) ||
+      typeof bucket.jumlah !== 'number' ||
+      !Number.isInteger(bucket.jumlah) ||
+      bucket.jumlah < 0 ||
+      !Array.isArray(bucket.daftar_gunungapi)
+    ) {
+      return null;
+    }
+
+    const names: string[] = [];
+    for (const name of bucket.daftar_gunungapi) {
+      if (!isNonEmptyString(name, 120)) return null;
+      names.push(name);
+    }
+
+    latest.push({
+      level: bucket.level as 1 | 2 | 3 | 4,
+      status: bucket.status,
+      jumlah: bucket.jumlah,
+      daftar_gunungapi: names,
+    });
+  }
+
+  return latest.length > 0 ? { url: raw.url, latest } : null;
+}
+
+/**
+ * Validasi respons resmi GET /api/v2/press-release.
+ */
+export function validateMagmaPressReleaseResponse(raw: unknown): MagmaPressReleaseItem[] | null {
+  if (!isRecord(raw) || !Array.isArray(raw.data)) return null;
+  const items: MagmaPressReleaseItem[] = [];
+
+  for (const entry of raw.data) {
+    if (!isRecord(entry) || !isRecord(entry.volcano)) return null;
+    if (
+      !isNonEmptyString(entry.id, 100) ||
+      !isNonEmptyString(entry.title, 300) ||
+      !isValidIsoTimestamp(entry.date) ||
+      !isNonEmptyString(entry.volcano.code, 20) ||
+      !isNonEmptyString(entry.volcano.name, 120) ||
+      !isNonEmptyString(entry.detail_url, 400)
+    ) {
+      return null;
+    }
+
+    items.push({
+      id: entry.id,
+      title: entry.title,
+      route: isNonEmptyString(entry.route, 300) ? entry.route : undefined,
+      letter_number: isNonEmptyString(entry.letter_number, 120) ? entry.letter_number : undefined,
+      date: entry.date,
+      author: isNonEmptyString(entry.author, 160) ? entry.author : undefined,
+      volcano: {
+        code: entry.volcano.code,
+        name: entry.volcano.name,
+      },
+      thumbnail: isNonEmptyString(entry.thumbnail, 400) ? entry.thumbnail : undefined,
+      detail_url: entry.detail_url,
+    });
+  }
+
+  return items;
+}
+
+const STATUS_CODE_TO_ALERT_LEVEL: Record<1 | 2 | 3 | 4, VolcanoAlertLevel> = {
+  1: 'Level I NORMAL',
+  2: 'Level II WASPADA',
+  3: 'Level III SIAGA',
+  4: 'Level IV AWAS',
+};
+
+/**
+ * Memetakan satu item gunung api dari /api/v2/volcano/var menjadi VolcanoStatus UI
+ * tanpa mengubah makna level resmi atau mengekstrak angka radius dari teks.
+ */
+export function mapMagmaVolcanoToStatus(
+  item: MagmaVarListItem,
+  fallback: VolcanoStatus,
+  now: Date = new Date()
+): VolcanoStatus {
+  const alertLevel = STATUS_CODE_TO_ALERT_LEVEL[item.ga_status];
+  return {
+    ...fallback,
+    id: item.ga_code.toLowerCase(),
+    name: `Gunung ${item.ga_nama_gapi}`,
+    province: item.ga_prov_gapi,
+    alertLevel,
+    coordinates: [item.ga_lon_gapi, item.ga_lat_gapi],
+    source: 'MAGMA Indonesia (PVMBG / ESDM)',
+    updatedAt: now.toISOString(),
+  };
 }
