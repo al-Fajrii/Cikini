@@ -91,9 +91,9 @@ export function GoogleMapsModal({
     if (!route || !fresh || isOffline) return null;
     try {
       const startCoords = route.path.coordinates[0];
-      if (!startCoords) return null;
+      if (!startCoords || startCoords.length < 2) return null;
       return buildMapsUrl({
-        routeStart: fromGeoJsonPosition(startCoords),
+        routeStart: fromGeoJsonPosition([startCoords[0], startCoords[1]]),
         viaPoints: route.viaPoints,
         destination: {
           lat: route.destination.lat,

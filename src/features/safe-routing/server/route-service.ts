@@ -3,6 +3,8 @@ import {
   CURATED_EVACUATION_POINTS,
   CURATED_VERIFIED_ROUTES,
 } from '../../../data/verifiedEvacuationData.ts';
+import { ok, type ApiSuccess } from '../../../shared/lib/http.ts';
+import { checkRateLimit } from '../../../shared/lib/rate-limit.ts';
 import {
   parseCreateSafeRouteInput,
   parseSearchRoutesInput,
@@ -26,10 +28,7 @@ import {
 const SEARCH_RATE_LIMIT = 30;
 const RATE_WINDOW_MS = 60_000;
 
-export type ApiResponse<T> = {
-  data: T;
-  serverTime: string;
-};
+export type ApiResponse<T> = ApiSuccess<T>;
 
 export interface SafeRouteStore {
   listRoutes(): Promise<VerifiedSafeRouteRecord[]>;
@@ -61,7 +60,7 @@ export type SearchRoutesDeps = {
 
 export type CreateSafeRouteDeps = {
   now?: Date;
-  requireSarActor: () => Promise<RouteActor>;
+  requireSarActor?: () => Promise<RouteActor>;
   store?: SafeRouteStore;
 };
 
@@ -70,7 +69,7 @@ export interface RouteRateLimiter {
   reset(): void;
 }
 
-/** Create an in-memory rate limiter for safe-routing endpoints. */
+/** Create an isolated in-memory rate limiter for safe-routing tests. */
 export function createRouteRateLimiter(): RouteRateLimiter {
   const buckets = new Map<string, { count: number; expiresAt: number }>();
 
@@ -95,8 +94,6 @@ export function createRouteRateLimiter(): RouteRateLimiter {
     },
   };
 }
-
-const defaultRateLimiter = createRouteRateLimiter();
 
 /** Create an in-memory safe route store seeded with curated Merapi routes. */
 export function createMemorySafeRouteStore(
@@ -132,6 +129,12 @@ function generateRouteId(): string {
   return `rte-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+async function resolveDefaultSarActor(): Promise<RouteActor> {
+  const authServer = await import('../../auth/server');
+  const user = await authServer.requireRole('SAR');
+  return { id: user.id, role: user.role };
+}
+
 /**
  * Search and rank curated evacuation routes for a public origin.
  * Never logs or persists origin coordinates.
@@ -142,13 +145,12 @@ export async function searchSafeRoutes(
   deps: SearchRoutesDeps
 ): Promise<ApiResponse<SearchRoutesData>> {
   const now = deps.now ?? new Date();
-  const limiter = deps.rateLimiter ?? defaultRateLimiter;
-  limiter.consume(
-    `routes-search:${deps.clientKey ?? 'anonymous'}`,
-    SEARCH_RATE_LIMIT,
-    RATE_WINDOW_MS,
-    now.getTime()
-  );
+  const rateKey = `routes-search:${deps.clientKey ?? 'anonymous'}`;
+  if (deps.rateLimiter) {
+    deps.rateLimiter.consume(rateKey, SEARCH_RATE_LIMIT, RATE_WINDOW_MS, now.getTime());
+  } else {
+    checkRateLimit(rateKey, SEARCH_RATE_LIMIT, RATE_WINDOW_MS, now.getTime());
+  }
 
   const input = parseSearchRoutesInput(rawInput);
 
@@ -248,8 +250,8 @@ export async function searchSafeRoutes(
     return a.warnings.length - b.warnings.length;
   });
 
-  return {
-    data: {
+  return ok(
+    {
       originInDanger,
       routes: usableRoutes.slice(0, 3),
       isSimulationData: Boolean(
@@ -258,19 +260,20 @@ export async function searchSafeRoutes(
       zonesUpdatedAt: zonesSnapshot.updatedAt,
       reportsUpdatedAt: reportsSnapshot.updatedAt,
     },
-    serverTime: now.toISOString(),
-  };
+    now
+  );
 }
 
 /**
  * Create a new SAR-verified evacuation route.
- * Requires SAR role; server assigns verifiedBy and verifiedAt.
+ * Requires SAR role via requireRole('SAR'); server assigns verifiedBy and verifiedAt.
  */
 export async function createSafeRoute(
   rawInput: unknown,
-  deps: CreateSafeRouteDeps
+  deps: CreateSafeRouteDeps = {}
 ): Promise<ApiResponse<VerifiedSafeRouteRecord>> {
-  const actor = await deps.requireSarActor();
+  const requireSarActor = deps.requireSarActor ?? resolveDefaultSarActor;
+  const actor = await requireSarActor();
   if (actor.role !== 'SAR') {
     throw new SafeRoutingError(
       403,
@@ -312,8 +315,5 @@ export async function createSafeRoute(
 
   await store.saveRoute(created);
 
-  return {
-    data: created,
-    serverTime: now.toISOString(),
-  };
+  return ok(created, now);
 }

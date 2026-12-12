@@ -1,4 +1,8 @@
-export { useSafeRoutes, type SafeRouteSearchState } from './hooks/useSafeRoutes';
+export {
+  useSafeRoutes,
+  type SafeRouteSearchState,
+  type UseSafeRoutesOptions,
+} from './hooks/useSafeRoutes';
 export { fromGeoJsonPosition, isValidLatLng, toGeoJsonPosition } from './schemas';
 export {
   SafeRoutingError,

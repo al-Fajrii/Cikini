@@ -21,6 +21,7 @@ import {
   SafeRoutingError,
   type ZoneShape,
 } from '../../../src/features/safe-routing/types.ts';
+import { AppHttpError } from '../../../src/shared/lib/http.ts';
 
 function buildMerapiTestZones(): ZoneShape[] {
   const krb3 = turf.circle([110.4461, -7.5407], 5, {
@@ -238,4 +239,79 @@ test('Aturan keselamatan: kegagalan memuat zona/laporan menggagalkan pencarian r
     (listRes.data.points[0].distanceM ?? 0) <= (listRes.data.points[1].distanceM ?? 0)
   );
   assert.ok(CURATED_VERIFIED_ROUTES.length >= 6);
+});
+
+test('Kontrak tambahan TDD: originInDanger, rate limit 30/menit, dan AppHttpError', async () => {
+  const now = new Date('2026-12-12T03:00:00Z');
+  const zones = buildMerapiTestZones();
+  const rateLimiter = createRouteRateLimiter();
+
+  // Origin di dalam KRB III (radius 5 KM dari puncak Merapi [110.4461, -7.5407])
+  const dangerRes = await searchSafeRoutes(
+    {
+      origin: { lat: -7.52, lng: 110.4461 },
+      mode: 'driving',
+    },
+    {
+      now,
+      clientKey: 'ip-test-danger',
+      rateLimiter,
+      getActiveZones: async () => ({
+        zones,
+        updatedAt: now.toISOString(),
+        isSimulationData: true,
+      }),
+      getActiveReports: async () => ({
+        blocked: [],
+        limited: [],
+        updatedAt: now.toISOString(),
+        isSimulationData: true,
+      }),
+    }
+  );
+  assert.equal(dangerRes.data.originInDanger, true);
+  assert.equal(dangerRes.data.routes.length, 0);
+
+  // Rate limit: 30 permintaan diizinkan, permintaan ke-31 ditolak dengan 429 AppHttpError
+  for (let i = 0; i < 30; i += 1) {
+    await searchSafeRoutes(
+      { origin: { lat: -7.5015, lng: 110.4095 }, mode: 'driving' },
+      {
+        now,
+        clientKey: 'ip-rate-test',
+        rateLimiter,
+        getActiveZones: async () => ({
+          zones,
+          updatedAt: now.toISOString(),
+        }),
+        getActiveReports: async () => ({
+          blocked: [],
+          limited: [],
+          updatedAt: now.toISOString(),
+        }),
+      }
+    );
+  }
+
+  await assert.rejects(
+    () =>
+      searchSafeRoutes(
+        { origin: { lat: -7.5015, lng: 110.4095 }, mode: 'driving' },
+        {
+          now,
+          clientKey: 'ip-rate-test',
+          rateLimiter,
+          getActiveZones: async () => ({
+            zones,
+            updatedAt: now.toISOString(),
+          }),
+          getActiveReports: async () => ({
+            blocked: [],
+            limited: [],
+            updatedAt: now.toISOString(),
+          }),
+        }
+      ),
+    (err: unknown) => err instanceof AppHttpError && err.status === 429 && err.code === 'RATE_LIMITED'
+  );
 });

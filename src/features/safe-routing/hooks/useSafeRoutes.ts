@@ -3,13 +3,17 @@ import {
   mapHazardZonesToZoneShapes,
   mapRoadReportsToRoutingReports,
 } from '../../../data/verifiedEvacuationData';
+import type { FieldReport } from '../../field-reports';
+import { getBlockingReports } from '../../field-reports/server';
 import { fetchHazardZones, fetchRoadReports } from '../../../services/magmaService';
 import { searchSafeRoutes } from '../server/route-service';
 import type {
+  BlockingReport,
   LatLng,
   SafeRouteResultItem,
   SearchRoutesData,
   TravelMode,
+  ZoneShape,
 } from '../types';
 
 export type SafeRouteSearchState = {
@@ -20,7 +24,41 @@ export type SafeRouteSearchState = {
   isOfflineBlocked: boolean;
 };
 
-export function useSafeRoutes(isOffline: boolean) {
+export type UseSafeRoutesOptions = {
+  isOffline: boolean;
+  externalZones?: ZoneShape[];
+  externalFieldReports?: FieldReport[];
+  externalIsSimulation?: boolean;
+};
+
+function extractActiveLimitedReports(
+  reports: readonly FieldReport[],
+  now: Date
+): BlockingReport[] {
+  return reports
+    .filter(
+      (r) =>
+        r.status === 'LIMITED' &&
+        !r.resolvedAt &&
+        new Date(r.validUntil).getTime() > now.getTime()
+    )
+    .map((r) => ({
+      id: r.id,
+      location: { lat: r.lat, lng: r.lng },
+      radiusM: r.radiusM,
+    }));
+}
+
+export function useSafeRoutes(input: boolean | UseSafeRoutesOptions) {
+  const options: UseSafeRoutesOptions =
+    typeof input === 'boolean' ? { isOffline: input } : input;
+  const {
+    isOffline,
+    externalZones,
+    externalFieldReports,
+    externalIsSimulation,
+  } = options;
+
   const [state, setState] = useState<SafeRouteSearchState>({
     loading: false,
     error: null,
@@ -73,6 +111,13 @@ export function useSafeRoutes(isOffline: boolean) {
       try {
         const response = await searchSafeRoutes(params, {
           getActiveZones: async () => {
+            if (externalZones) {
+              return {
+                zones: externalZones,
+                updatedAt: new Date().toISOString(),
+                isSimulationData: externalIsSimulation ?? true,
+              };
+            }
             const res = await fetchHazardZones(false);
             return {
               zones: mapHazardZonesToZoneShapes(res.zones),
@@ -80,14 +125,24 @@ export function useSafeRoutes(isOffline: boolean) {
               isSimulationData: res.source === 'mock',
             };
           },
-          getActiveReports: async () => {
-            const res = await fetchRoadReports(false);
-            const mapped = mapRoadReportsToRoutingReports(res.reports);
+          getActiveReports: async (now) => {
+            if (externalFieldReports) {
+              return {
+                blocked: getBlockingReports(externalFieldReports, now),
+                limited: extractActiveLimitedReports(externalFieldReports, now),
+                updatedAt: externalFieldReports[0]?.createdAt ?? null,
+                isSimulationData: externalIsSimulation ?? true,
+              };
+            }
+
+            const tacticalRes = await fetchRoadReports(false);
+            const legacyMapped = mapRoadReportsToRoutingReports(tacticalRes.reports);
+
             return {
-              blocked: mapped.blocked,
-              limited: mapped.limited,
-              updatedAt: res.reports[0]?.timestamp ?? null,
-              isSimulationData: res.source === 'mock',
+              blocked: legacyMapped.blocked,
+              limited: legacyMapped.limited,
+              updatedAt: tacticalRes.reports[0]?.timestamp ?? null,
+              isSimulationData: tacticalRes.source === 'mock',
             };
           },
         });
@@ -115,7 +170,7 @@ export function useSafeRoutes(isOffline: boolean) {
         return null;
       }
     },
-    [isOffline]
+    [isOffline, externalZones, externalFieldReports, externalIsSimulation]
   );
 
   const routes: SafeRouteResultItem[] = state.result?.routes ?? [];

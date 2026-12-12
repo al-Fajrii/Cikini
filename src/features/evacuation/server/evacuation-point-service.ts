@@ -1,5 +1,6 @@
 import * as turf from '@turf/turf';
 import { CURATED_EVACUATION_POINTS } from '../../../data/verifiedEvacuationData.ts';
+import { ok, type ApiSuccess } from '../../../shared/lib/http.ts';
 import { SafeRoutingError, type RouteActor } from '../../safe-routing/server.ts';
 import {
   parseCreateEvacuationPointInput,
@@ -10,10 +11,7 @@ import type {
   EvacuationPointRecord,
 } from '../types.ts';
 
-export type EvacuationApiResponse<T> = {
-  data: T;
-  serverTime: string;
-};
+export type EvacuationApiResponse<T> = ApiSuccess<T>;
 
 export interface EvacuationPointStore {
   listPoints(): Promise<EvacuationPointRecord[]>;
@@ -45,6 +43,12 @@ function generatePointId(): string {
     return crypto.randomUUID();
   }
   return `shelter-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+async function resolveDefaultSarActor(): Promise<RouteActor> {
+  const authServer = await import('../../auth/server');
+  const user = await authServer.requireRole('SAR');
+  return { id: user.id, role: user.role };
 }
 
 /**
@@ -93,28 +97,29 @@ export async function listEvacuationPoints(
       ? sortedTimestamps[sortedTimestamps.length - 1]
       : null;
 
-  return {
-    data: {
+  return ok(
+    {
       points: items,
       isSimulationData: deps?.isSimulationData ?? true,
       updatedAt: latestUpdatedAt,
     },
-    serverTime: now.toISOString(),
-  };
+    now
+  );
 }
 
 /**
- * Create a new evacuation point. Restricted to SAR role.
+ * Create a new evacuation point. Restricted to SAR role via requireRole('SAR').
  */
 export async function createEvacuationPoint(
   rawInput: unknown,
   deps: {
     now?: Date;
-    requireSarActor: () => Promise<RouteActor>;
+    requireSarActor?: () => Promise<RouteActor>;
     store?: EvacuationPointStore;
-  }
+  } = {}
 ): Promise<EvacuationApiResponse<EvacuationPointRecord>> {
-  const actor = await deps.requireSarActor();
+  const requireSarActor = deps.requireSarActor ?? resolveDefaultSarActor;
+  const actor = await requireSarActor();
   if (actor.role !== 'SAR') {
     throw new SafeRoutingError(
       403,
@@ -140,8 +145,5 @@ export async function createEvacuationPoint(
 
   await store.savePoint(created);
 
-  return {
-    data: created,
-    serverTime: now.toISOString(),
-  };
+  return ok(created, now);
 }

@@ -1,5 +1,10 @@
 import type { LineString } from 'geojson';
 import {
+  fromGeoJsonPosition,
+  isValidLatLng as isValidGeoLatLng,
+  toGeoJsonPosition,
+} from '../../shared/contracts/geo.ts';
+import {
   SafeRoutingError,
   type CreateSafeRouteInput,
   type LatLng,
@@ -10,32 +15,16 @@ import {
 const MAX_GEOMETRY_POINTS = 2000;
 const MAX_VIA_POINTS = 2;
 
-/** Convert { lat, lng } to GeoJSON [lng, lat] position. */
-export function toGeoJsonPosition(point: LatLng): [number, number] {
-  return [point.lng, point.lat];
-}
+export { fromGeoJsonPosition, toGeoJsonPosition };
 
-/** Convert GeoJSON [lng, lat] position to { lat, lng }. */
-export function fromGeoJsonPosition(position: readonly number[]): LatLng {
-  return { lat: position[1], lng: position[0] };
-}
-
-/** Validate WGS84 coordinate bounds. */
+/** Validate WGS84 coordinate bounds for unknown runtime input. */
 export function isValidLatLng(value: unknown): value is LatLng {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Record<string, unknown>;
-  const lat = candidate.lat;
-  const lng = candidate.lng;
-  return (
-    typeof lat === 'number' &&
-    typeof lng === 'number' &&
-    Number.isFinite(lat) &&
-    Number.isFinite(lng) &&
-    lat >= -90 &&
-    lat <= 90 &&
-    lng >= -180 &&
-    lng <= 180
-  );
+  if (typeof candidate.lat !== 'number' || typeof candidate.lng !== 'number') {
+    return false;
+  }
+  return isValidGeoLatLng({ lat: candidate.lat, lng: candidate.lng });
 }
 
 /** Reject unexpected keys to mirror strict schema validation. */
@@ -59,7 +48,11 @@ function assertNoUnknownKeys(
 /** Validate GeoJSON LineString geometry and enforce 2..2000 coordinate points. */
 export function validateLineString(value: unknown): LineString {
   if (!value || typeof value !== 'object') {
-    throw new SafeRoutingError(422, 'UNPROCESSABLE_ENTITY', 'Geometri jalur harus berupa objek GeoJSON.');
+    throw new SafeRoutingError(
+      422,
+      'UNPROCESSABLE_ENTITY',
+      'Geometri jalur harus berupa objek GeoJSON.'
+    );
   }
   const obj = value as Record<string, unknown>;
   assertNoUnknownKeys(obj, ['type', 'coordinates', 'bbox'], 'geometri jalur');
@@ -91,7 +84,11 @@ export function validateLineString(value: unknown): LineString {
   const normalized: [number, number][] = [];
   for (const coord of obj.coordinates) {
     if (!Array.isArray(coord) || coord.length < 2) {
-      throw new SafeRoutingError(422, 'UNPROCESSABLE_ENTITY', 'Koordinat LineString tidak valid.');
+      throw new SafeRoutingError(
+        422,
+        'UNPROCESSABLE_ENTITY',
+        'Koordinat LineString tidak valid.'
+      );
     }
     const lng = coord[0];
     const lat = coord[1];
@@ -102,7 +99,7 @@ export function validateLineString(value: unknown): LineString {
         'Koordinat LineString berada di luar rentang WGS84.'
       );
     }
-    normalized.push([lng, lat]);
+    normalized.push([lng as number, lat as number]);
   }
 
   return {

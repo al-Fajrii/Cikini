@@ -11,15 +11,32 @@ import {
   ShieldCheck,
   WifiOff,
 } from 'lucide-react';
-import { MANUAL_ORIGIN_PRESETS } from '../../../data/verifiedEvacuationData';
-import { useSafeRoutes } from '../../safe-routing';
+import {
+  MANUAL_ORIGIN_PRESETS,
+  mapHazardZonesToZoneShapes,
+} from '../../../data/verifiedEvacuationData';
+import { fetchHazardZones } from '../../../services/magmaService';
+import { useFieldReports, type FieldReport } from '../../field-reports';
+import {
+  MapView,
+  type MapMarker,
+  type MapRouteShape,
+} from '../../hazard-map';
+import {
+  useSafeRoutes,
+  type LatLng,
+  type SafeRouteResultItem,
+  type TravelMode,
+  type ZoneShape,
+} from '../../safe-routing';
 import { useEvacuationPoints } from '../hooks/useEvacuationPoints';
-import type { LatLng, SafeRouteResultItem, TravelMode } from '../types';
 import { GoogleMapsModal } from './GoogleMapsModal';
 
 export type EvacuationPageProps = {
   isOffline?: boolean;
   initialOrigin?: LatLng | null;
+  externalZones?: ZoneShape[];
+  externalFieldReports?: FieldReport[];
   onSelectOriginOnMap?: () => void;
 };
 
@@ -57,6 +74,8 @@ function formatDateTimeWib(iso: string | null): string {
 export function EvacuationPage({
   isOffline = false,
   initialOrigin = null,
+  externalZones,
+  externalFieldReports,
   onSelectOriginOnMap,
 }: EvacuationPageProps) {
   const [selectedPresetId, setSelectedPresetId] = useState<string>(
@@ -68,6 +87,7 @@ export function EvacuationPage({
   const [originSourceLabel, setOriginSourceLabel] = useState<string>(
     initialOrigin ? 'Titik pilihan pada peta' : MANUAL_ORIGIN_PRESETS[0].name
   );
+  const [isPickingOnMap, setIsPickingOnMap] = useState<boolean>(false);
   const [locationBusy, setLocationBusy] = useState<boolean>(false);
   const [locationDeniedMessage, setLocationDeniedMessage] = useState<string | null>(
     null
@@ -76,6 +96,14 @@ export function EvacuationPage({
   const [mode, setMode] = useState<TravelMode>('driving');
   const [selectedPointId, setSelectedPointId] = useState<string>('');
   const [modalRoute, setModalRoute] = useState<SafeRouteResultItem | null>(null);
+
+  const [loadedZones, setLoadedZones] = useState<ZoneShape[]>(
+    externalZones ?? []
+  );
+  const [zonesIsMock, setZonesIsMock] = useState<boolean>(true);
+  const [zonesUpdatedAt, setZonesUpdatedAt] = useState<string | undefined>(
+    undefined
+  );
 
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -92,13 +120,43 @@ export function EvacuationPage({
     setLocationDeniedMessage(null);
   }, [initialOrigin]);
 
+  useEffect(() => {
+    if (externalZones) {
+      setLoadedZones(externalZones);
+      return;
+    }
+
+    let active = true;
+    async function loadZones() {
+      const res = await fetchHazardZones(isOffline);
+      if (!active) return;
+      setLoadedZones(mapHazardZonesToZoneShapes(res.zones));
+      setZonesIsMock(res.source === 'mock');
+      setZonesUpdatedAt(res.zones[0]?.updatedAt);
+    }
+
+    void loadZones();
+    return () => {
+      active = false;
+    };
+  }, [externalZones, isOffline]);
+
+  const fieldReportsHook = useFieldReports();
+  const activeFieldReports = externalFieldReports ?? fieldReportsHook.reports;
+  const fieldReportsMock = externalFieldReports ? false : fieldReportsHook.isMock;
+
   const pointsState = useEvacuationPoints({ isOffline, origin });
-  const routingState = useSafeRoutes(isOffline);
+  const routingState = useSafeRoutes({
+    isOffline,
+    externalZones: loadedZones.length > 0 ? loadedZones : undefined,
+    externalFieldReports: activeFieldReports,
+    externalIsSimulation: zonesIsMock || fieldReportsMock,
+  });
 
   const handleRequestGps = useCallback(() => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
       setLocationDeniedMessage(
-        'Perangkat tidak mendukung GPS. Pilih titik asal manual di bawah ini.'
+        'Perangkat tidak mendukung GPS. Pilih titik asal manual atau ketuk peta.'
       );
       return;
     }
@@ -114,6 +172,7 @@ export function EvacuationPage({
           lng: Number(pos.coords.longitude.toFixed(6)),
         });
         setOriginSourceLabel('GPS Perangkat');
+        setIsPickingOnMap(false);
         setLocationBusy(false);
       },
       () => {
@@ -133,9 +192,24 @@ export function EvacuationPage({
     if (preset) {
       setOrigin(preset.location);
       setOriginSourceLabel(preset.name);
+      setIsPickingOnMap(false);
       setLocationDeniedMessage(null);
     }
   }, []);
+
+  const handleMapPick = useCallback(
+    (coords: LatLng) => {
+      if (!isPickingOnMap) return;
+      setOrigin({
+        lat: Number(coords.lat.toFixed(6)),
+        lng: Number(coords.lng.toFixed(6)),
+      });
+      setOriginSourceLabel('Titik pilihan pada peta');
+      setIsPickingOnMap(false);
+      setLocationDeniedMessage(null);
+    },
+    [isPickingOnMap]
+  );
 
   const handleSearchRoutes = useCallback(async () => {
     await routingState.search({
@@ -148,14 +222,79 @@ export function EvacuationPage({
   const isSimulationData = useMemo(
     () =>
       Boolean(
-        pointsState.isSimulationData || routingState.result?.isSimulationData
+        pointsState.isSimulationData ||
+          routingState.result?.isSimulationData ||
+          zonesIsMock ||
+          fieldReportsMock
       ),
-    [pointsState.isSimulationData, routingState.result?.isSimulationData]
+    [
+      pointsState.isSimulationData,
+      routingState.result?.isSimulationData,
+      zonesIsMock,
+      fieldReportsMock,
+    ]
   );
+
+  const mapRoutes: MapRouteShape[] = useMemo(
+    () =>
+      routingState.routes.map((route) => ({
+        id: route.id,
+        name: route.name,
+        safetyStatus: route.warnings.length > 0 ? 'WASPADA' : 'AMAN',
+        geometry: route.path,
+      })),
+    [routingState.routes]
+  );
+
+  const mapMarkers: MapMarker[] = useMemo(() => {
+    const markers: MapMarker[] = [
+      {
+        id: 'evac-origin-marker',
+        title: 'Titik Asal Anda',
+        subtitle: originSourceLabel,
+        kind: 'origin',
+        location: origin,
+        statusLabel: 'Asal',
+      },
+    ];
+
+    for (const pt of pointsState.points) {
+      markers.push({
+        id: pt.id,
+        title: pt.name,
+        subtitle: pt.address,
+        kind: 'destination',
+        location: { lat: pt.lat, lng: pt.lng },
+        statusLabel: pt.name,
+      });
+    }
+
+    const nowMs = Date.now();
+    for (const report of activeFieldReports) {
+      if (
+        report.status !== 'BLOCKED' ||
+        report.resolvedAt ||
+        new Date(report.validUntil).getTime() <= nowMs
+      ) {
+        continue;
+      }
+      markers.push({
+        id: report.id,
+        title: 'Terblokir',
+        subtitle: report.note,
+        kind: 'blocked_report',
+        location: { lat: report.lat, lng: report.lng },
+        isBlocking: true,
+        statusLabel: 'Terblokir',
+      });
+    }
+
+    return markers;
+  }, [origin, originSourceLabel, pointsState.points, activeFieldReports]);
 
   return (
     <div className="min-h-full w-full bg-cmd-ivory text-ink-primary">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-3 lg:flex-row lg:items-start lg:gap-6 lg:p-6">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-3 lg:flex-row lg:items-start lg:gap-6 lg:p-6">
         {/* Panel Kiri (400px di lg+) */}
         <section
           aria-label="Kontrol pencarian rute evakuasi"
@@ -213,16 +352,29 @@ export function EvacuationPage({
                 </span>
               </button>
 
-              {onSelectOriginOnMap ? (
-                <button
-                  type="button"
-                  onClick={onSelectOriginOnMap}
-                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md border border-cmd-steel bg-cmd-ivory px-4 text-[16px] font-bold text-ink-primary transition-opacity duration-150 hover:opacity-90 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
-                >
-                  <MapPin className="h-5 w-5 text-cmd-navy" aria-hidden="true" />
-                  <span>Pilih Titik di Peta</span>
-                </button>
-              ) : null}
+              <button
+                type="button"
+                aria-pressed={isPickingOnMap}
+                onClick={() => {
+                  if (onSelectOriginOnMap) {
+                    onSelectOriginOnMap();
+                  } else {
+                    setIsPickingOnMap((prev) => !prev);
+                  }
+                }}
+                className={`inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md border px-4 text-[16px] font-bold transition-opacity duration-150 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy ${
+                  isPickingOnMap
+                    ? 'border-cmd-navy bg-cmd-cyan text-ink-primary'
+                    : 'border-cmd-steel bg-cmd-ivory text-ink-primary hover:opacity-90'
+                }`}
+              >
+                <MapPin className="h-5 w-5 text-cmd-navy" aria-hidden="true" />
+                <span>
+                  {isPickingOnMap
+                    ? 'Ketuk Lokasi pada Peta...'
+                    : 'Pilih Titik di Peta'}
+                </span>
+              </button>
             </div>
 
             {locationDeniedMessage ? (
@@ -331,8 +483,26 @@ export function EvacuationPage({
           </button>
         </section>
 
-        {/* Panel Kanan: Hasil Rute & Daftar Titik Evakuasi */}
+        {/* Panel Kanan: Peta Evakuasi + Hasil Rute + Daftar Titik Evakuasi */}
         <div className="flex-1 space-y-6">
+          <section
+            aria-label="Peta zona dan rute evakuasi"
+            className="h-[320px] w-full overflow-hidden rounded-xl border border-cmd-steel bg-cmd-well lg:h-[380px]"
+          >
+            <MapView
+              zones={loadedZones}
+              routes={mapRoutes}
+              markers={mapMarkers}
+              onPick={isPickingOnMap ? handleMapPick : undefined}
+              isSimulated={isSimulationData}
+              sourceLabel={
+                isSimulationData ? 'Data simulasi' : 'MAGMA Indonesia dan Petugas SAR'
+              }
+              updatedAt={zonesUpdatedAt}
+              className="h-full w-full"
+            />
+          </section>
+
           <section
             aria-label="Hasil pencarian rute aman"
             className="space-y-3 rounded-xl border border-cmd-steel bg-cmd-well p-4"

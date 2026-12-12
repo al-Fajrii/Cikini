@@ -1,27 +1,13 @@
-import type { LineString, Polygon } from 'geojson';
+import type { LineString } from 'geojson';
+import type { LatLng } from '../../shared/contracts/geo.ts';
+import { AppHttpError, type ApiErrorCode } from '../../shared/lib/http.ts';
 
-/** Geographic coordinate in WGS84. */
-export type LatLng = {
-  lat: number;
-  lng: number;
-};
-
-/** Official Pandu hazard zone classification. */
-export type ZoneLevel = 'AMAN' | 'RAWAN' | 'BAHAYA';
-
-/** Hazard polygon normalized for safe-routing evaluation. */
-export type ZoneShape = {
-  id: string;
-  level: ZoneLevel;
-  geometry: Polygon;
-};
-
-/** Field report obstacle normalized for safe-routing evaluation. */
-export type BlockingReport = {
-  id: string;
-  location: LatLng;
-  radiusM: number;
-};
+export type {
+  BlockingReport,
+  LatLng,
+  ZoneLevel,
+  ZoneShape,
+} from '../../shared/contracts/geo.ts';
 
 /** Supported travel modes aligned with Google Maps deep-links. */
 export type TravelMode = 'driving' | 'walking';
@@ -116,25 +102,8 @@ export type RouteActor = {
   role: 'PUBLIC' | 'SAR';
 };
 
-/** Error codes aligned with TDD section 5.1. */
-export type SafeRoutingErrorCode =
-  | 'BAD_REQUEST'
-  | 'UNAUTHORIZED'
-  | 'FORBIDDEN'
-  | 'NOT_FOUND'
-  | 'UNPROCESSABLE_ENTITY'
-  | 'RATE_LIMITED'
-  | 'UPSTREAM_ERROR';
+export type SafeRoutingErrorCode = ApiErrorCode;
 
-/** Structured error thrown by safe-routing and evacuation services. */
-export class SafeRoutingError extends Error {
-  readonly status: number;
-  readonly code: SafeRoutingErrorCode;
-
-  constructor(status: number, code: SafeRoutingErrorCode, message: string) {
-    super(message);
-    this.name = 'SafeRoutingError';
-    this.status = status;
-    this.code = code;
-  }
-}
+/** Structured error alias sharing AppHttpError across Pandu features. */
+export const SafeRoutingError = AppHttpError;
+export type SafeRoutingError = AppHttpError;
