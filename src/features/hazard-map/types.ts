@@ -151,6 +151,77 @@ export interface MagmaPressReleaseItem {
   detail_url: string;
 }
 
+export interface MagmaVarDetailItem {
+  gunung_api: {
+    code: string;
+    nama: string;
+    deskripsi: string;
+    status: 1 | 2 | 3 | 4;
+    koordinat: {
+      latitude: number;
+      longitude: number;
+    };
+    elevation: number;
+  };
+  laporan_terakhir: {
+    noticenumber: string;
+    tanggal: string;
+    dibuat_oleh: string;
+    visual: {
+      deskripsi: string;
+      lainnya?: string;
+      foto?: string;
+    };
+    klimatologi: {
+      deskripsi: string;
+    };
+    gempa: {
+      deskripsi: string[];
+    };
+    rekomendasi: string;
+  };
+  url: string;
+}
+
+export interface MagmaGroundMovementLatestReport {
+  id: string;
+  pelapor: string;
+  judul: string;
+  local_datetime: string;
+  iso_datetime: string;
+  updated_at: string;
+  rekomendasi: string[];
+  detailUrl?: string;
+}
+
+export interface MagmaMyLocationResponse {
+  provinsi: string;
+  kab_kota: string;
+  volcano: {
+    id: number;
+    namobj: string;
+    remark: string;
+    indga: number;
+  } | null;
+  ground_movement: {
+    id: number;
+    unsur: string;
+    keterangan: string;
+    wilayah: string;
+    zona: string;
+  } | null;
+  earthquake: {
+    kelas: string;
+    namobj: string;
+  } | null;
+  tsunami: unknown | null;
+}
+
+export interface MagmaMapLayersResponse {
+  workspaces: string[];
+  layers: unknown[];
+}
+
 export interface MagmaAdapterResult<T> {
   ok: boolean;
   data: T;

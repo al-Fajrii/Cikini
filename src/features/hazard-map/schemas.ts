@@ -4,9 +4,13 @@ import {
   isValidLatLng,
   type HazardKind,
   type MagmaGroundMovementItem,
+  type MagmaGroundMovementLatestReport,
   type MagmaLoginResponse,
+  type MagmaMapLayersResponse,
+  type MagmaMyLocationResponse,
   type MagmaPressReleaseItem,
   type MagmaStatusLevelBucket,
+  type MagmaVarDetailItem,
   type MagmaVarItem,
   type MagmaVarListItem,
   type MagmaVolcanoItem,
@@ -604,5 +608,252 @@ export function mapMagmaVolcanoToStatus(
     coordinates: [item.ga_lon_gapi, item.ga_lat_gapi],
     source: 'MAGMA Indonesia (PVMBG / ESDM)',
     updatedAt: now.toISOString(),
+  };
+}
+
+/**
+ * Validasi respons resmi GET /api/v2/volcano/var/:code (aktivitasgunung.json).
+ */
+export function validateMagmaVarDetailResponse(raw: unknown): MagmaVarDetailItem[] | null {
+  if (!isRecord(raw) || !Array.isArray(raw.data) || raw.data.length === 0) return null;
+  const items: MagmaVarDetailItem[] = [];
+
+  for (const entry of raw.data) {
+    if (!isRecord(entry) || !isRecord(entry.gunung_api) || !isRecord(entry.laporan_terakhir)) {
+      return null;
+    }
+
+    const ga = entry.gunung_api;
+    const lap = entry.laporan_terakhir;
+    if (
+      !isNonEmptyString(ga.code, 20) ||
+      !isNonEmptyString(ga.nama, 120) ||
+      !isNonEmptyString(ga.deskripsi, 1000) ||
+      typeof ga.status !== 'number' ||
+      !Number.isInteger(ga.status) ||
+      ga.status < 1 ||
+      ga.status > 4 ||
+      !isRecord(ga.koordinat) ||
+      typeof ga.koordinat.latitude !== 'number' ||
+      typeof ga.koordinat.longitude !== 'number' ||
+      !isValidLatLng({ lat: ga.koordinat.latitude, lng: ga.koordinat.longitude }) ||
+      typeof ga.elevation !== 'number' ||
+      !Number.isFinite(ga.elevation) ||
+      !isNonEmptyString(lap.noticenumber, 40) ||
+      !isNonEmptyString(lap.tanggal, 40) ||
+      !isNonEmptyString(lap.dibuat_oleh, 160) ||
+      !isRecord(lap.visual) ||
+      !isNonEmptyString(lap.visual.deskripsi, 2000) ||
+      !isRecord(lap.klimatologi) ||
+      !isNonEmptyString(lap.klimatologi.deskripsi, 2000) ||
+      !isRecord(lap.gempa) ||
+      !Array.isArray(lap.gempa.deskripsi) ||
+      !isNonEmptyString(lap.rekomendasi, 5000) ||
+      !isNonEmptyString(entry.url, 400)
+    ) {
+      return null;
+    }
+
+    const gempaLines: string[] = [];
+    for (const line of lap.gempa.deskripsi) {
+      if (!isNonEmptyString(line, 500)) return null;
+      gempaLines.push(line);
+    }
+
+    items.push({
+      gunung_api: {
+        code: ga.code,
+        nama: ga.nama,
+        deskripsi: ga.deskripsi,
+        status: ga.status as 1 | 2 | 3 | 4,
+        koordinat: {
+          latitude: ga.koordinat.latitude,
+          longitude: ga.koordinat.longitude,
+        },
+        elevation: ga.elevation,
+      },
+      laporan_terakhir: {
+        noticenumber: lap.noticenumber,
+        tanggal: lap.tanggal,
+        dibuat_oleh: lap.dibuat_oleh,
+        visual: {
+          deskripsi: lap.visual.deskripsi,
+          lainnya: isNonEmptyString(lap.visual.lainnya, 500) ? lap.visual.lainnya : undefined,
+          foto: isNonEmptyString(lap.visual.foto, 400) ? lap.visual.foto : undefined,
+        },
+        klimatologi: {
+          deskripsi: lap.klimatologi.deskripsi,
+        },
+        gempa: {
+          deskripsi: gempaLines,
+        },
+        rekomendasi: lap.rekomendasi,
+      },
+      url: entry.url,
+    });
+  }
+
+  return items;
+}
+
+/**
+ * Memperkaya VolcanoStatus dengan teks rekomendasi resmi VAR tanpa ekstraksi radius otomatis.
+ */
+export function mapMagmaVarDetailToStatus(
+  detail: MagmaVarDetailItem,
+  baseStatus: VolcanoStatus,
+  now: Date = new Date()
+): VolcanoStatus {
+  const alertLevel = STATUS_CODE_TO_ALERT_LEVEL[detail.gunung_api.status];
+  return {
+    ...baseStatus,
+    id: detail.gunung_api.code.toLowerCase(),
+    name: `Gunung ${detail.gunung_api.nama}`,
+    alertLevel,
+    coordinates: [detail.gunung_api.koordinat.longitude, detail.gunung_api.koordinat.latitude],
+    seismicEvents24h: detail.laporan_terakhir.gempa.deskripsi.length,
+    windDirection: detail.laporan_terakhir.klimatologi.deskripsi.slice(0, 80),
+    recommendation: detail.laporan_terakhir.rekomendasi.slice(0, 2000),
+    source: 'MAGMA Indonesia / PVMBG (VAR Resmi)',
+    updatedAt: now.toISOString(),
+  };
+}
+
+/**
+ * Validasi respons resmi GET /api/v2/ground-movement/latest (gerakantanah.json).
+ */
+export function validateMagmaGroundMovementLatestResponse(
+  raw: unknown
+): MagmaGroundMovementLatestReport | null {
+  if (!isRecord(raw) || raw.success !== true || !isRecord(raw.data) || !isRecord(raw.data.laporan)) {
+    return null;
+  }
+
+  const lap = raw.data.laporan;
+  if (
+    !isNonEmptyString(lap.id, 100) ||
+    !isNonEmptyString(lap.pelapor, 160) ||
+    !isNonEmptyString(lap.judul, 400) ||
+    !isNonEmptyString(lap.local_datetime, 40) ||
+    !isValidIsoTimestamp(lap.iso_datetime) ||
+    !isNonEmptyString(lap.updated_at, 160) ||
+    !Array.isArray(raw.data.rekomendasi)
+  ) {
+    return null;
+  }
+
+  const rekomendasi: string[] = [];
+  for (const item of raw.data.rekomendasi) {
+    if (typeof item === 'string' && item.trim().length > 0) {
+      rekomendasi.push(item);
+    }
+  }
+
+  const shareUrl =
+    isRecord(raw.data.share) && isNonEmptyString(raw.data.share.url, 400)
+      ? raw.data.share.url
+      : undefined;
+
+  return {
+    id: lap.id,
+    pelapor: lap.pelapor,
+    judul: lap.judul,
+    local_datetime: lap.local_datetime,
+    iso_datetime: lap.iso_datetime,
+    updated_at: lap.updated_at,
+    rekomendasi,
+    detailUrl: shareUrl,
+  };
+}
+
+/**
+ * Validasi respons resmi GET /api/public/geohazard/my-location (geospital.json).
+ */
+export function validateMagmaMyLocationResponse(raw: unknown): MagmaMyLocationResponse | null {
+  if (!isRecord(raw) || raw.success !== true || !isRecord(raw.data)) return null;
+  const d = raw.data;
+
+  if (!isNonEmptyString(d.provinsi, 120) || !isNonEmptyString(d.kab_kota, 120)) {
+    return null;
+  }
+
+  let volcano: MagmaMyLocationResponse['volcano'] = null;
+  if (d.volcano !== null && d.volcano !== undefined) {
+    if (!isRecord(d.volcano)) return null;
+    if (
+      typeof d.volcano.id !== 'number' ||
+      !isNonEmptyString(d.volcano.namobj, 120) ||
+      !isNonEmptyString(d.volcano.remark, 600) ||
+      typeof d.volcano.indga !== 'number'
+    ) {
+      return null;
+    }
+    volcano = {
+      id: d.volcano.id,
+      namobj: d.volcano.namobj,
+      remark: d.volcano.remark,
+      indga: d.volcano.indga,
+    };
+  }
+
+  let groundMovement: MagmaMyLocationResponse['ground_movement'] = null;
+  if (d.ground_movement !== null && d.ground_movement !== undefined) {
+    if (!isRecord(d.ground_movement)) return null;
+    if (
+      typeof d.ground_movement.id !== 'number' ||
+      !isNonEmptyString(d.ground_movement.unsur, 80) ||
+      !isNonEmptyString(d.ground_movement.keterangan, 1000) ||
+      !isNonEmptyString(d.ground_movement.wilayah, 120) ||
+      !isNonEmptyString(d.ground_movement.zona, 40)
+    ) {
+      return null;
+    }
+    groundMovement = {
+      id: d.ground_movement.id,
+      unsur: d.ground_movement.unsur,
+      keterangan: d.ground_movement.keterangan,
+      wilayah: d.ground_movement.wilayah,
+      zona: d.ground_movement.zona,
+    };
+  }
+
+  let earthquake: MagmaMyLocationResponse['earthquake'] = null;
+  if (d.earthquake !== null && d.earthquake !== undefined) {
+    if (!isRecord(d.earthquake)) return null;
+    if (!isNonEmptyString(d.earthquake.kelas, 160) || !isNonEmptyString(d.earthquake.namobj, 500)) {
+      return null;
+    }
+    earthquake = {
+      kelas: d.earthquake.kelas,
+      namobj: d.earthquake.namobj,
+    };
+  }
+
+  return {
+    provinsi: d.provinsi,
+    kab_kota: d.kab_kota,
+    volcano,
+    ground_movement: groundMovement,
+    earthquake,
+    tsunami: d.tsunami ?? null,
+  };
+}
+
+/**
+ * Validasi respons resmi GET /api/public/geohazard/map-layer/layers (geospitalwork.json).
+ */
+export function validateMagmaMapLayersResponse(raw: unknown): MagmaMapLayersResponse | null {
+  if (!isRecord(raw) || raw.success !== true || !isRecord(raw.data)) return null;
+  if (!Array.isArray(raw.data.workspaces) || !Array.isArray(raw.data.layers)) return null;
+
+  const workspaces: string[] = [];
+  for (const ws of raw.data.workspaces) {
+    if (!isNonEmptyString(ws, 120)) return null;
+    workspaces.push(ws);
+  }
+
+  return {
+    workspaces,
+    layers: raw.data.layers,
   };
 }

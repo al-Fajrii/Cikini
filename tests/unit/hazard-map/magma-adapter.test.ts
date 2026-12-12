@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { createMagmaMyLocationHandler } from '../../../api/magma/my-location.ts';
 import { createMagmaStatusHandler } from '../../../api/magma/status.ts';
 import {
   HazardZoneAuthorizationError,
@@ -17,10 +18,12 @@ import {
   validateExistingHazardZones,
   validateExistingVolcanoStatus,
   validateHazardZonePayload,
-  validateMagmaGroundMovementList,
+  validateMagmaGroundMovementLatestResponse,
   validateMagmaLoginResponse,
+  validateMagmaMapLayersResponse,
+  validateMagmaMyLocationResponse,
   validateMagmaPressReleaseResponse,
-  validateMagmaVar,
+  validateMagmaVarDetailResponse,
   validateMagmaVarListResponse,
   validateMagmaVolcanoListStatusResponse,
   validatePolygonGeometry,
@@ -46,13 +49,22 @@ test('mocks/magma JSON fixtures pass official MAGMA v2 schema validation', () =>
   const pressReleases = validateMagmaPressReleaseResponse(readMockJson('press-release.json'));
   assert.ok(pressReleases && pressReleases.length >= 1);
 
-  const varItem = validateMagmaVar(readMockJson('volcano-var-merapi.json'));
-  assert.ok(varItem && varItem.alertLevel === 'Level III SIAGA');
+  const varDetails = validateMagmaVarDetailResponse(readMockJson('volcano-var-merapi.json'));
+  assert.ok(varDetails && varDetails[0]?.gunung_api.code === 'MER');
 
-  const groundMovements = validateMagmaGroundMovementList(
+  const groundMovement = validateMagmaGroundMovementLatestResponse(
     readMockJson('ground-movement-latest.json')
   );
-  assert.ok(groundMovements && groundMovements.length >= 1);
+  assert.ok(groundMovement && groundMovement.id.length > 0);
+
+  const myLocation = validateMagmaMyLocationResponse(readMockJson('my-location-merapi.json'));
+  assert.ok(myLocation && myLocation.volcano?.namobj === 'MERAPI');
+
+  const mapLayers = validateMagmaMapLayersResponse({
+    success: true,
+    data: { workspaces: ['pmbgi', 'stakeholder_pvmbg'], layers: [] },
+  });
+  assert.ok(mapLayers && mapLayers.workspaces.length === 2);
 
   const zones = validateHazardZonePayload(readMockJson('hazard-zones.json'));
   assert.ok(zones && zones.length === 3);
@@ -93,7 +105,7 @@ test('I-MGM-01: invalid MAGMA response does not overwrite previous valid data', 
 });
 
 test('I-MGM-01: non-JSON or HTTP 502 response preserves previous valid data', async () => {
-  const previousVar = validateMagmaVar(readMockJson('volcano-var-merapi.json'));
+  const previousVar = validateMagmaVarDetailResponse(readMockJson('volcano-var-merapi.json'));
   assert.ok(previousVar);
 
   const upstreamErrorFetcher: typeof fetch = async () =>
@@ -103,8 +115,8 @@ test('I-MGM-01: non-JSON or HTTP 502 response preserves previous valid data', as
     });
 
   const result = await fetchWithValidation({
-    url: 'https://example.invalid/v2/volcano/var/MER',
-    validate: validateMagmaVar,
+    url: 'https://example.invalid/api/v2/volcano/var/MER',
+    validate: validateMagmaVarDetailResponse,
     previousData: previousVar,
     useMock: false,
     mockData: previousVar,
@@ -318,8 +330,9 @@ test('formatCacheStaleLabel formats HH.mm WIB according to TDD 6.2', () => {
   assert.equal(label, 'Data lama, diperbarui pukul 13.30');
 });
 
-test('api/magma/status handler authenticates via stakeholder login and maps Merapi status', async () => {
+test('api/magma/status handler authenticates via stakeholder login and maps Merapi status + detail', async () => {
   const varListMock = readMockJson('volcano-list.json');
+  const varDetailMock = readMockJson('volcano-var-merapi.json');
   let sawAuthHeader = false;
   let sawLoginCall = false;
 
@@ -349,6 +362,12 @@ test('api/magma/status handler authenticates via stakeholder login and maps Mera
         headers: { 'content-type': 'application/json' },
       });
     }
+    if (url.endsWith('/api/v2/volcano/var/MER')) {
+      return new Response(JSON.stringify(varDetailMock), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
     return new Response('Not found', { status: 404 });
   };
 
@@ -371,12 +390,62 @@ test('api/magma/status handler authenticates via stakeholder login and maps Mera
   assert.equal(payload.name, 'Gunung Merapi');
   assert.equal(payload.alertLevel, 'Level III SIAGA');
   assert.deepEqual(payload.coordinates, [110.442, -7.542]);
+  assert.ok(payload.recommendation.includes('guguran lava'));
+  assert.equal(payload.seismicEvents24h, 2);
   assert.equal(payload.updatedAt, FIXED_NOW.toISOString());
 
   const volcanoes = validateMagmaVarListResponse(varListMock);
   assert.ok(volcanoes);
   const directMapped = mapMagmaVolcanoToStatus(volcanoes[0], payload, FIXED_NOW);
   assert.equal(directMapped.alertLevel, 'Level III SIAGA');
+});
+
+test('api/magma/my-location uses POST body, validates coordinates, and proxies safely', async () => {
+  const myLocMock = readMockJson('my-location-merapi.json');
+
+  const handler = createMagmaMyLocationHandler({
+    env: {
+      MAGMA_BASE_URL: 'https://vsi.esdm.go.id/data',
+      MAGMA_TOKEN: 'static-token',
+    },
+    fetcher: async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      assert.ok(url.includes('/api/public/geohazard/my-location?lat=-7.542000&lng=110.446000'));
+      return new Response(JSON.stringify(myLocMock), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+    now: () => FIXED_NOW,
+  });
+
+  const getRes = await handler(new Request('https://pandu.local/api/magma/my-location'));
+  assert.equal(getRes.status, 405);
+
+  const badCoordRes = await handler(
+    new Request('https://pandu.local/api/magma/my-location', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ lat: 99, lng: 110.446 }),
+    })
+  );
+  assert.equal(badCoordRes.status, 400);
+
+  const okRes = await handler(
+    new Request('https://pandu.local/api/magma/my-location', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ lat: -7.542, lng: 110.446 }),
+    })
+  );
+  assert.equal(okRes.status, 200);
+  const okBody = (await okRes.json()) as {
+    data: { volcano: { namobj: string } | null; ground_movement: { unsur: string } | null };
+    serverTime: string;
+  };
+  assert.equal(okBody.data.volcano?.namobj, 'MERAPI');
+  assert.equal(okBody.data.ground_movement?.unsur, 'Tinggi');
+  assert.equal(okBody.serverTime, FIXED_NOW.toISOString());
 });
 
 test('I-MGM-01: api/magma/status returns 502 without leaking upstream payload when invalid', async () => {

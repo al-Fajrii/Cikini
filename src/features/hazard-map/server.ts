@@ -1,5 +1,6 @@
 // Aplikasi berjalan pada Vite SPA tanpa runtime server Next.js,
 // sehingga boundary server diekspor langsung tanpa import "server-only".
+export { isValidLatLng } from '../../shared/contracts/geo.ts';
 export {
   fetchWithValidation,
   resolveMagmaMockMode,
@@ -20,15 +21,20 @@ export {
 } from './server/manual-zones.ts';
 export {
   MAX_GEOJSON_POINTS,
+  mapMagmaVarDetailToStatus,
   mapMagmaVolcanoToStatus,
   validateExistingHazardZones,
   validateExistingVolcanoStatus,
   validateHazardZonePayload,
   validateLineStringGeometry,
+  validateMagmaGroundMovementLatestResponse,
   validateMagmaGroundMovementList,
   validateMagmaLoginResponse,
+  validateMagmaMapLayersResponse,
+  validateMagmaMyLocationResponse,
   validateMagmaPressReleaseResponse,
   validateMagmaVar,
+  validateMagmaVarDetailResponse,
   validateMagmaVarListResponse,
   validateMagmaVolcanoList,
   validateMagmaVolcanoListStatusResponse,
@@ -41,9 +47,13 @@ export type {
   HazardKind,
   MagmaAdapterResult,
   MagmaGroundMovementItem,
+  MagmaGroundMovementLatestReport,
   MagmaLoginResponse,
+  MagmaMapLayersResponse,
+  MagmaMyLocationResponse,
   MagmaPressReleaseItem,
   MagmaStatusLevelBucket,
+  MagmaVarDetailItem,
   MagmaVarItem,
   MagmaVarListItem,
   MagmaVolcanoItem,

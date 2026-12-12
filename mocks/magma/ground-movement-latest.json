@@ -1,26 +1,28 @@
 {
-  "data": [
-    {
-      "id": "gm-merapi-nw-01",
-      "title": "Kejadian Gerakan Tanah Lereng Barat Laut",
-      "province": "Jawa Tengah",
-      "regency": "Boyolali",
-      "lat": -7.5280,
-      "lng": 110.3980,
-      "occurredAt": "2026-12-12T04:30:00Z",
-      "source": "MAGMA Indonesia / PVMBG (Simulasi)"
+  "success": true,
+  "data": {
+    "laporan": {
+      "id": "65e862d6-9f63-4bca-9e76-f2088a01c3dc",
+      "peta": null,
+      "pelapor": "Tim Tanggap Darurat PVMBG (Simulasi)",
+      "judul": "Laporan Pemeriksaan Gerakan Tanah Lereng Merapi (Data simulasi)",
+      "local_date": "2026-12-12",
+      "local_time": "05-15-00",
+      "local_datetime": "2026-12-12 05:15:00",
+      "time_zone": "WIB",
+      "iso_datetime": "2026-12-12T05:15:00+07:00",
+      "updated_at": "Diperbarui pada tanggal 12 Desember 2026, pukul 05:15:00 WIB",
+      "tingkat_kerentanan": [],
+      "deskripsi": "Pemeriksaan potensi gerakan tanah pada jalur tebing lereng Merapi.",
+      "foto_sosialisasi": null,
+      "foto_kejadian": []
     },
-    {
-      "id": "gm-merapi-ne-02",
-      "title": "Kejadian Gerakan Tanah Tebing Selo - Cepogo",
-      "province": "Jawa Tengah",
-      "regency": "Boyolali",
-      "lat": -7.4960,
-      "lng": 110.4880,
-      "occurredAt": "2026-12-12T05:15:00Z",
-      "source": "MAGMA Indonesia / PVMBG (Simulasi)"
+    "rekomendasi": [
+      "Waspadai potensi longsor pada tebing curam saat hujan lebat."
+    ],
+    "share": {
+      "url": "https://magma.esdm.go.id/landslide/investigation/simulasi/detail",
+      "description": "Laporan pemeriksaan gerakan tanah (Data simulasi)."
     }
-  ],
-  "source": "MAGMA Indonesia (Simulasi)",
-  "sourceUpdatedAt": "2026-12-12T06:00:00Z"
+  }
 }
