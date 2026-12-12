@@ -5,8 +5,12 @@ import test from 'node:test';
 import {
   HazardZoneAuthorizationError,
   MAX_GEOJSON_POINTS,
+  ManualZoneValidationError,
   assertSarRoleForHazardZoneMutation,
+  createManualHazardZone,
+  deactivateHazardZone,
   fetchWithValidation,
+  formatCacheStaleLabel,
   getActiveZones,
   validateExistingHazardZones,
   validateExistingVolcanoStatus,
@@ -206,4 +210,94 @@ test('legacy API validators reject invalid status and invalid hazard zone array'
     null
   );
   assert.equal(validateExistingHazardZones([{ id: 'bad' }]), null);
+});
+
+test('manual hazard zone requires SAR role and non-empty sourceNote', () => {
+  assert.throws(
+    () =>
+      createManualHazardZone({
+        role: 'PUBLIC',
+        name: 'Zona Uji',
+        hazard: 'VOLCANIC',
+        level: 'BAHAYA',
+        sourceNote: 'PVMBG',
+        center: { lat: -7.5407, lng: 110.4461 },
+        radiusKm: 5,
+        now: FIXED_NOW,
+      }),
+    (err: unknown) => err instanceof HazardZoneAuthorizationError && err.status === 403
+  );
+
+  assert.throws(
+    () =>
+      createManualHazardZone({
+        role: 'SAR',
+        name: 'Zona Uji',
+        hazard: 'VOLCANIC',
+        level: 'BAHAYA',
+        sourceNote: '   ',
+        center: { lat: -7.5407, lng: 110.4461 },
+        radiusKm: 5,
+        now: FIXED_NOW,
+      }),
+    (err: unknown) => err instanceof ManualZoneValidationError && err.status === 422
+  );
+
+  const created = createManualHazardZone({
+    role: 'SAR',
+    name: 'KRB III Merapi Resmi',
+    hazard: 'VOLCANIC',
+    level: 'BAHAYA',
+    sourceNote: 'Rekomendasi PVMBG 2026-12-12',
+    center: { lat: -7.5407, lng: 110.4461 },
+    radiusKm: 5,
+    now: FIXED_NOW,
+  });
+
+  assert.equal(created.source, 'MANUAL');
+  assert.equal(created.level, 'BAHAYA');
+  assert.equal(created.geometry.type, 'Polygon');
+  assert.equal(created.sourceUpdatedAt, FIXED_NOW.toISOString());
+});
+
+test('manual hazard zone validates GeoJSON Polygon and deactivates without deleting', () => {
+  const geoZone = createManualHazardZone({
+    role: 'SAR',
+    name: 'Longsor Sektor Timur',
+    hazard: 'LANDSLIDE',
+    level: 'RAWAN',
+    sourceNote: 'BPBD Boyolali',
+    geoJsonText: JSON.stringify({
+      type: 'Polygon',
+      coordinates: [
+        [
+          [110.47, -7.48],
+          [110.5, -7.48],
+          [110.5, -7.51],
+          [110.47, -7.48],
+        ],
+      ],
+    }),
+    now: FIXED_NOW,
+  });
+
+  assert.equal(geoZone.isActive, true);
+
+  assert.throws(
+    () => deactivateHazardZone({ role: 'PUBLIC', zoneId: geoZone.id, records: [geoZone] }),
+    (err: unknown) => err instanceof HazardZoneAuthorizationError && err.status === 403
+  );
+
+  const deactivated = deactivateHazardZone({
+    role: 'SAR',
+    zoneId: geoZone.id,
+    records: [geoZone],
+  });
+  assert.equal(deactivated.length, 1);
+  assert.equal(deactivated[0].isActive, false);
+});
+
+test('formatCacheStaleLabel formats HH.mm WIB according to TDD 6.2', () => {
+  const label = formatCacheStaleLabel('2026-12-12T06:30:00Z');
+  assert.equal(label, 'Data lama, diperbarui pukul 13.30');
 });

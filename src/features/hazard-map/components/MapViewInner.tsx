@@ -3,6 +3,7 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import { Crosshair, Minus, Plus, ShieldAlert, TriangleAlert } from 'lucide-react';
+import { formatCacheStaleLabel } from '../server/zones-service.ts';
 import { MAP_TOKENS, ZONE_PAINT_SPECS } from '../tokens.ts';
 import type { MapMarker, MapRouteShape, MapViewProps, ZoneLevel, ZoneShape } from '../types.ts';
 
@@ -169,6 +170,7 @@ export const MapViewInner: React.FC<MapViewProps> = ({
   markers = [],
   onPick,
   isSimulated = false,
+  isCached = false,
   sourceLabel = 'MAGMA Indonesia / PVMBG',
   updatedAt,
   className = '',
@@ -298,6 +300,11 @@ export const MapViewInner: React.FC<MapViewProps> = ({
         {isSimulated && (
           <div className="px-3 py-2 rounded-[4px] bg-cmd-well border-2 border-hazard-yellow text-[14px] font-bold text-ink-primary">
             Data simulasi
+          </div>
+        )}
+        {isCached && updatedAt && (
+          <div className="px-3 py-2 rounded-[4px] bg-cmd-well border-2 border-cmd-steel text-[14px] font-bold text-ink-primary">
+            {formatCacheStaleLabel(updatedAt)}
           </div>
         )}
       </div>

@@ -8,9 +8,16 @@ export {
 export {
   HazardZoneAuthorizationError,
   assertSarRoleForHazardZoneMutation,
+  formatCacheStaleLabel,
   getActiveZones,
   mapLegacyRecordsToZoneShapes,
 } from './server/zones-service.ts';
+export {
+  ManualZoneValidationError,
+  createManualHazardZone,
+  deactivateHazardZone,
+  type CreateManualHazardZoneInput,
+} from './server/manual-zones.ts';
 export {
   MAX_GEOJSON_POINTS,
   validateExistingHazardZones,
