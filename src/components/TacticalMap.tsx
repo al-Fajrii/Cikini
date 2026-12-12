@@ -29,13 +29,7 @@ interface TacticalMapProps {
   rightSidebarOpen: boolean;
 }
 
-type OpenFreeMapMode = 'ofm-liberty' | 'ofm-bright' | 'ofm-positron';
-
-const OPENFREEMAP_STYLES: Record<OpenFreeMapMode, string> = {
-  'ofm-liberty': 'https://tiles.openfreemap.org/styles/liberty',
-  'ofm-bright': 'https://tiles.openfreemap.org/styles/bright',
-  'ofm-positron': 'https://tiles.openfreemap.org/styles/positron',
-};
+const OPENFREEMAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 
 const EMPTY_FC: FeatureCollection<Geometry> = {
   type: 'FeatureCollection',
@@ -409,12 +403,10 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   leftSidebarOpen,
   rightSidebarOpen,
 }) => {
-  const [basemapMode, setBasemapMode] = useState<OpenFreeMapMode>('ofm-liberty');
   const [showZoneLabels, setShowZoneLabels] = useState<boolean>(true);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const styleReadyRef = useRef<boolean>(false);
-  const isFirstStyleRef = useRef<boolean>(true);
   const reportMarkersRef = useRef<maplibregl.Marker[]>([]);
   const pointMarkersRef = useRef<maplibregl.Marker[]>([]);
   const zoneLabelMarkersRef = useRef<maplibregl.Marker[]>([]);
@@ -547,7 +539,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
-      style: OPENFREEMAP_STYLES['ofm-liberty'],
+      style: OPENFREEMAP_STYLE,
       center: [110.45, -7.545],
       zoom: 11.1,
       pitch: 0,
@@ -630,7 +622,6 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       map.remove();
       mapRef.current = null;
       styleReadyRef.current = false;
-      isFirstStyleRef.current = true;
     };
   }, [onMapCenterChange]);
 
@@ -648,19 +639,6 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       map.setPadding({ top: 16, bottom: 130, left: 16, right: 16 });
     }
   }, [leftSidebarOpen, rightSidebarOpen]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-
-    if (isFirstStyleRef.current) {
-      isFirstStyleRef.current = false;
-      return;
-    }
-
-    styleReadyRef.current = false;
-    map.setStyle(OPENFREEMAP_STYLES[basemapMode]);
-  }, [basemapMode]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -902,45 +880,14 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     <div className="relative h-full w-full bg-cmd-ivory text-ink-primary">
       <div ref={mapContainerRef} className="h-full w-full" />
 
-      {/* Sumber data, label simulasi, dan switcher style OpenFreeMap */}
+      {/* Sumber data MAGMA Indonesia */}
       <div
-        className={`pointer-events-auto hidden md:flex flex-wrap items-center gap-2 absolute top-3 z-10 transition-[opacity,transform] duration-150 ${
+        className={`pointer-events-auto hidden md:flex flex-wrap items-center gap-2 absolute top-3 z-10 transition-all duration-200 ease-out ${
           leftSidebarOpen ? 'lg:left-[318px] left-4' : 'left-4'
         }`}
       >
-        <div className="px-3 py-2 rounded-[4px] bg-cmd-ivory border-2 border-cmd-steel text-[14px] font-bold text-ink-primary">
+        <div className="min-h-[40px] flex items-center px-3 py-1.5 rounded-lg bg-cmd-ivory border border-cmd-steel text-[14px] font-bold text-ink-primary">
           MAGMA Indonesia / PVMBG - {latestUpdateLabel}
-        </div>
-        <div className="px-3 py-2 rounded-[4px] bg-cmd-well border-2 border-hazard-yellow text-[14px] font-bold text-ink-primary">
-          Data simulasi
-        </div>
-
-        <div
-          role="group"
-          aria-label="Pilih gaya peta OpenFreeMap"
-          className="flex items-center rounded-[4px] bg-cmd-ivory border-2 border-cmd-steel p-0.5 text-[14px] font-bold"
-        >
-          {(
-            [
-              { id: 'ofm-liberty', label: 'OFM Liberty' },
-              { id: 'ofm-bright', label: 'OFM Bright' },
-              { id: 'ofm-positron', label: 'OFM Positron' },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setBasemapMode(item.id)}
-              aria-pressed={basemapMode === item.id}
-              className={`min-h-[48px] px-3 py-1 rounded-[4px] cursor-pointer focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cmd-navy focus-visible:outline-offset-2 transition-[opacity,transform] duration-150 ${
-                basemapMode === item.id
-                  ? 'bg-cmd-navy text-cmd-ivory font-bold'
-                  : 'text-ink-muted hover:text-ink-primary'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
         </div>
       </div>
 

@@ -55,7 +55,7 @@ const VEHICLE_PROFILES: Array<{
   {
     id: 'tactical_4x4',
     shortLabel: 'Taktis 4x4',
-    desc: 'Unit SAR 4WD — membuka akses jalan desa & jalur kebun darurat',
+    desc: 'Unit SAR 4WD, membuka akses jalan desa dan jalur kebun darurat',
   },
   {
     id: 'recon_trail',
@@ -109,7 +109,7 @@ export const LeftControlPanel: React.FC<LeftControlPanelProps> = ({
     {
       key: 'volcanicHazard',
       label: 'Zona Bahaya Vulkanik',
-      meta: `KRB III • ${volcanoStatus.krbRadiusKm} KM`,
+      meta: `KRB III, ${volcanoStatus.krbRadiusKm} KM`,
       dotClass: 'bg-[#EF4444]',
       switchActiveClass: 'bg-[#EF4444]',
     },
@@ -206,7 +206,7 @@ export const LeftControlPanel: React.FC<LeftControlPanelProps> = ({
                   SIAGA (LEVEL III)
                 </div>
                 <div className="text-[10px] font-semibold text-[#334A6E] truncate">
-                  OPENFREEMAP • MAGMA ESDM
+                  OPENFREEMAP, MAGMA ESDM
                 </div>
               </div>
             </div>
