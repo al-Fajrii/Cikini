@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import { LeftControlPanel } from './components/LeftControlPanel';
 import { OneTapReportModal } from './components/OneTapReportModal';
-import { RightReportFeed } from './components/RightReportFeed';
 import { TacticalMap } from './components/TacticalMap';
 import { getPendingSyncItems } from './db/offlineDb';
 import {
@@ -36,6 +35,7 @@ import type {
   VolcanoStatus,
 } from './types/tactical';
 import { useFieldReports, ReportsPanel, CreateReportModal } from './features/field-reports';
+import { useAuth } from './features/auth';
 
 function formatDateTimeWib(date: Date): string {
   const datePart = date.toLocaleDateString('id-ID', {
@@ -66,7 +66,6 @@ export function App() {
   const [volcanoStatus, setVolcanoStatus] = useState<VolcanoStatus>(DEFAULT_VOLCANO_STATUS);
   const [hazardZones, setHazardZones] = useState<HazardZoneRecord[]>([]);
   const [roadReports, setRoadReports] = useState<RoadReport[]>([]);
-  const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
 
   // Dynamic Safe-Routing state
   const [gpsOriginPoint, setGpsOriginPoint] = useState<TacticalPoint | null>(null);
@@ -106,8 +105,9 @@ export function App() {
 
   // Field Reports — Fajri (polling 15 detik, mock fallback, blockingReports untuk Irsyad)
   const { reports: fieldReports, loading: frLoading, error: frError, lastUpdated: frLastUpdated, isMock: frIsMock, refresh: frRefresh } = useFieldReports();
-  // TODO Jam 28: ganti dengan auth Mervin — requireRole('SAR')
-  const isSar = true;
+  // Auth — Mervin: role SAR dari sesi aktif
+  const { user: authUser } = useAuth();
+  const isSar = authUser?.role === 'SAR';
   const [isCreateReportOpen, setIsCreateReportOpen] = useState(false);
   const [pickedLocation] = useState<{ lat: number; lng: number } | null>(null);
 
@@ -185,8 +185,7 @@ export function App() {
   );
 
   const refreshPendingCount = useCallback(async () => {
-    const pending = await getPendingSyncItems();
-    setPendingSyncCount(pending.length);
+    await getPendingSyncItems();
   }, []);
 
   useEffect(() => {
