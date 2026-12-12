@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertOctagon,
   Compass,
+  Map as MapIcon,
   Navigation,
   Radio,
   Search,
@@ -778,14 +779,16 @@ export function App() {
                 setActiveView('peta');
                 setMobileSheet('none');
               }}
+              aria-label="Peta"
+              title="Peta"
               aria-pressed={activeView === 'peta' && mobileSheet === 'none'}
-              className={`tactical-focus cursor-pointer min-h-[48px] px-2 rounded-xl text-[14px] font-bold flex items-center justify-center gap-1.5 transition-all duration-200 ease-out ${
+              className={`tactical-focus cursor-pointer min-h-[48px] rounded-xl flex items-center justify-center transition-all duration-200 ease-out ${
                 activeView === 'peta' && mobileSheet === 'none'
                   ? 'bg-cmd-navy text-cmd-ivory'
                   : 'bg-cmd-well text-ink-primary hover:bg-cmd-ivory'
               }`}
             >
-              <span>Peta</span>
+              <MapIcon className="h-5 w-5" aria-hidden="true" />
             </button>
 
             <button
@@ -794,10 +797,12 @@ export function App() {
                 setMobileSheet('none');
                 setActiveView('evakuasi');
               }}
+              aria-label="Evakuasi"
+              title="Evakuasi"
               aria-pressed={false}
-              className="tactical-focus cursor-pointer min-h-[48px] px-2 rounded-xl text-[14px] font-bold flex items-center justify-center gap-1.5 transition-all duration-200 ease-out bg-cmd-well text-ink-primary hover:bg-cmd-ivory"
+              className="tactical-focus cursor-pointer min-h-[48px] rounded-xl flex items-center justify-center transition-all duration-200 ease-out bg-cmd-well text-ink-primary hover:bg-cmd-ivory"
             >
-              <span>Evakuasi</span>
+              <Navigation className="h-5 w-5" aria-hidden="true" />
             </button>
 
             <button
@@ -805,30 +810,32 @@ export function App() {
               onClick={() =>
                 setMobileSheet((prev) => (prev === 'controls' ? 'none' : 'controls'))
               }
+              aria-label="Kontrol Peta"
+              title="Kontrol Peta"
               aria-expanded={mobileSheet === 'controls'}
-              className={`tactical-focus cursor-pointer min-h-[48px] px-2 rounded-xl text-[14px] font-bold flex items-center justify-center gap-1 transition-all duration-200 ease-out ${
+              className={`tactical-focus cursor-pointer min-h-[48px] rounded-xl flex items-center justify-center transition-all duration-200 ease-out ${
                 mobileSheet === 'controls'
                   ? 'bg-cmd-navy text-cmd-ivory'
                   : 'bg-cmd-well text-ink-primary hover:bg-cmd-ivory'
               }`}
             >
-              <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">Kontrol</span>
+              <SlidersHorizontal className="h-5 w-5" aria-hidden="true" />
             </button>
 
             <button
               type="button"
               onClick={() => setMobileSheet((prev) => (prev === 'reports' ? 'none' : 'reports'))}
+              aria-label="Laporan Lapangan"
+              title="Laporan Lapangan"
               aria-expanded={mobileSheet === 'reports'}
-              className={`tactical-focus cursor-pointer min-h-[48px] px-2 rounded-xl text-[14px] font-bold flex items-center justify-center gap-1 transition-all duration-200 ease-out ${
+              className={`relative tactical-focus cursor-pointer min-h-[48px] rounded-xl flex items-center justify-center transition-all duration-200 ease-out ${
                 mobileSheet === 'reports'
                   ? 'bg-cmd-navy text-cmd-ivory'
                   : 'bg-cmd-well text-ink-primary hover:bg-cmd-ivory'
               }`}
             >
-              <Radio className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">Laporan</span>
-              <span className="px-1.5 py-0.5 rounded-full bg-cmd-ivory text-[12px] font-mono tabular-telemetry text-ink-primary">
+              <Radio className="h-5 w-5" aria-hidden="true" />
+              <span className="absolute top-1.5 right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-cmd-navy text-[11px] font-mono font-bold leading-[18px] text-center tabular-telemetry text-cmd-ivory">
                 {fieldReports.filter((r) => !r.resolvedAt).length}
               </span>
             </button>
@@ -859,17 +866,21 @@ export function App() {
             <button
               type="button"
               onClick={() => setActiveView('peta')}
-              className="tactical-focus cursor-pointer min-h-[48px] px-3 rounded-xl bg-cmd-well text-[14px] font-bold text-ink-primary hover:bg-cmd-ivory transition-all duration-200 ease-out"
+              aria-label="Peta"
+              title="Peta"
+              className="tactical-focus cursor-pointer min-h-[48px] rounded-xl bg-cmd-well text-ink-primary hover:bg-cmd-ivory flex items-center justify-center transition-all duration-200 ease-out"
             >
-              Peta
+              <MapIcon className="h-5 w-5" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => setActiveView('evakuasi')}
+              aria-label="Evakuasi"
+              title="Evakuasi"
               aria-pressed="true"
-              className="tactical-focus cursor-pointer min-h-[48px] px-3 rounded-xl bg-cmd-navy text-[14px] font-bold text-cmd-ivory transition-all duration-200 ease-out"
+              className="tactical-focus cursor-pointer min-h-[48px] rounded-xl bg-cmd-navy text-cmd-ivory flex items-center justify-center transition-all duration-200 ease-out"
             >
-              Evakuasi
+              <Navigation className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
         </nav>
