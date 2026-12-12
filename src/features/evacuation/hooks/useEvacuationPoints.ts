@@ -1,8 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
-import { listEvacuationPoints } from '../server/evacuation-point-service';
-import type { EvacuationPointListItem, LatLng } from '../types';
+import { CURATED_EVACUATION_POINTS } from '../../../data/verifiedEvacuationData';
+import { formatStaleCacheNotice } from '../../../shared/lib/pwa-status';
+import {
+  createEvacuationPoint,
+  createMemoryEvacuationPointStore,
+  listEvacuationPoints,
+} from '../server/evacuation-point-service';
+import type {
+  CreateEvacuationPointInput,
+  EvacuationPointListItem,
+  EvacuationPointRecord,
+  LatLng,
+} from '../types';
 
 const CACHE_STORAGE_KEY = 'pandu_evacuation_points_cache_v1';
+const CUSTOM_POINTS_KEY = 'pandu_custom_evacuation_points_v1';
 
 type CachedPointsPayload = {
   points: EvacuationPointListItem[];
@@ -16,10 +28,44 @@ export type EvacuationPointsState = {
   loading: boolean;
   error: string | null;
   isFromCache: boolean;
+  staleNotice: string | null;
   isSimulationData: boolean;
   updatedAt: string | null;
   cachedAt: string | null;
 };
+
+function readCustomPoints(): EvacuationPointRecord[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_POINTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as EvacuationPointRecord[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeCustomPoint(point: EvacuationPointRecord): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const existing = readCustomPoints();
+    window.localStorage.setItem(
+      CUSTOM_POINTS_KEY,
+      JSON.stringify([point, ...existing])
+    );
+  } catch {
+    // Ignore storage quota errors safely
+  }
+}
+
+function createBrowserPointStore() {
+  const custom = readCustomPoints();
+  return createMemoryEvacuationPointStore([
+    ...custom,
+    ...CURATED_EVACUATION_POINTS,
+  ]);
+}
 
 function readLocalPointsCache(): CachedPointsPayload | null {
   if (typeof window === 'undefined') return null;
@@ -56,6 +102,7 @@ export function useEvacuationPoints(params: {
     loading: true,
     error: null,
     isFromCache: false,
+    staleNotice: null,
     isSimulationData: true,
     updatedAt: null,
     cachedAt: null,
@@ -72,6 +119,7 @@ export function useEvacuationPoints(params: {
           loading: false,
           error: null,
           isFromCache: true,
+          staleNotice: formatStaleCacheNotice(cached.cachedAt),
           isSimulationData: cached.isSimulationData,
           updatedAt: cached.updatedAt,
           cachedAt: cached.cachedAt,
@@ -84,6 +132,7 @@ export function useEvacuationPoints(params: {
         loading: false,
         error: 'Data titik evakuasi belum tersimpan di cache offline.',
         isFromCache: false,
+        staleNotice: null,
         isSimulationData: false,
         updatedAt: null,
         cachedAt: null,
@@ -96,7 +145,8 @@ export function useEvacuationPoints(params: {
         originLat !== undefined && originLng !== undefined
           ? { lat: originLat, lng: originLng }
           : undefined;
-      const response = await listEvacuationPoints(query);
+      const store = createBrowserPointStore();
+      const response = await listEvacuationPoints(query, { store });
       const cachedAt = response.serverTime;
 
       writeLocalPointsCache({
@@ -111,6 +161,7 @@ export function useEvacuationPoints(params: {
         loading: false,
         error: null,
         isFromCache: false,
+        staleNotice: null,
         isSimulationData: response.data.isSimulationData,
         updatedAt: response.data.updatedAt,
         cachedAt,
@@ -123,6 +174,7 @@ export function useEvacuationPoints(params: {
           loading: false,
           error: null,
           isFromCache: true,
+          staleNotice: formatStaleCacheNotice(cached.cachedAt),
           isSimulationData: cached.isSimulationData,
           updatedAt: cached.updatedAt,
           cachedAt: cached.cachedAt,
@@ -138,6 +190,7 @@ export function useEvacuationPoints(params: {
             ? err.message
             : 'Gagal memuat daftar titik evakuasi.',
         isFromCache: false,
+        staleNotice: null,
         isSimulationData: false,
         updatedAt: null,
         cachedAt: null,
@@ -149,8 +202,20 @@ export function useEvacuationPoints(params: {
     void load();
   }, [load]);
 
+  const addPoint = useCallback(
+    async (input: CreateEvacuationPointInput): Promise<EvacuationPointRecord> => {
+      const store = createBrowserPointStore();
+      const created = await createEvacuationPoint(input, { store });
+      writeCustomPoint(created.data);
+      await load();
+      return created.data;
+    },
+    [load]
+  );
+
   return {
     ...state,
     retry: load,
+    addPoint,
   };
 }

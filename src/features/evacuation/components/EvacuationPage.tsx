@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   Car,
+  ChevronDown,
+  ChevronUp,
   Compass,
   Footprints,
   MapPin,
   Navigation,
+  Plus,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -16,6 +19,7 @@ import {
   mapHazardZonesToZoneShapes,
 } from '../../../data/verifiedEvacuationData';
 import { fetchHazardZones } from '../../../services/magmaService';
+import { useAuth } from '../../auth';
 import { useFieldReports, type FieldReport } from '../../field-reports';
 import {
   MapView,
@@ -40,14 +44,7 @@ export type EvacuationPageProps = {
   onSelectOriginOnMap?: () => void;
 };
 
-function formatTimeHHMM(iso: string | null): string {
-  if (!iso) return '--.--';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '--.--';
-  const hh = String(date.getHours()).padStart(2, '0');
-  const mm = String(date.getMinutes()).padStart(2, '0');
-  return `${hh}.${mm}`;
-}
+type SheetTab = 'closed' | 'routes' | 'points';
 
 function formatDistanceLabel(distanceM: number): string {
   if (distanceM >= 1000) {
@@ -78,6 +75,9 @@ export function EvacuationPage({
   externalFieldReports,
   onSelectOriginOnMap,
 }: EvacuationPageProps) {
+  const { user } = useAuth();
+  const isSar = user?.role === 'SAR';
+
   const [selectedPresetId, setSelectedPresetId] = useState<string>(
     MANUAL_ORIGIN_PRESETS[0].id
   );
@@ -96,6 +96,20 @@ export function EvacuationPage({
   const [mode, setMode] = useState<TravelMode>('driving');
   const [selectedPointId, setSelectedPointId] = useState<string>('');
   const [modalRoute, setModalRoute] = useState<SafeRouteResultItem | null>(null);
+
+  const [mobileSheet, setMobileSheet] = useState<SheetTab>('routes');
+  const [desktopTab, setDesktopTab] = useState<'routes' | 'points'>('routes');
+
+  // SAR form states for adding a new evacuation point
+  const [sarFormOpen, setSarFormOpen] = useState<boolean>(false);
+  const [newPointName, setNewPointName] = useState<string>('');
+  const [newPointAddress, setNewPointAddress] = useState<string>('');
+  const [newPointLat, setNewPointLat] = useState<string>('-7.5150');
+  const [newPointLng, setNewPointLng] = useState<string>('110.5100');
+  const [newPointCapacity, setNewPointCapacity] = useState<string>('500');
+  const [sarFormError, setSarFormError] = useState<string | null>(null);
+  const [sarFormSuccess, setSarFormSuccess] = useState<string | null>(null);
+  const [sarSubmitting, setSarSubmitting] = useState<boolean>(false);
 
   const [loadedZones, setLoadedZones] = useState<ZoneShape[]>(
     externalZones ?? []
@@ -219,6 +233,53 @@ export function EvacuationPage({
     });
   }, [routingState, origin, mode, selectedPointId]);
 
+  const handleCreatePointSubmit = useCallback(
+    async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      setSarFormError(null);
+      setSarFormSuccess(null);
+
+      if (isOffline) {
+        setSarFormError('Penambahan titik evakuasi dinonaktifkan saat offline.');
+        return;
+      }
+
+      setSarSubmitting(true);
+      try {
+        const capNum = newPointCapacity.trim()
+          ? Number(newPointCapacity.trim())
+          : undefined;
+        await pointsState.addPoint({
+          name: newPointName,
+          address: newPointAddress,
+          lat: Number(newPointLat),
+          lng: Number(newPointLng),
+          capacity: capNum,
+        });
+        setNewPointName('');
+        setNewPointAddress('');
+        setSarFormSuccess('Titik evakuasi berhasil ditambahkan.');
+      } catch (err) {
+        setSarFormError(
+          err instanceof Error
+            ? err.message
+            : 'Gagal menambahkan titik evakuasi.'
+        );
+      } finally {
+        setSarSubmitting(false);
+      }
+    },
+    [
+      isOffline,
+      newPointName,
+      newPointAddress,
+      newPointLat,
+      newPointLng,
+      newPointCapacity,
+      pointsState,
+    ]
+  );
+
   const isSimulationData = useMemo(
     () =>
       Boolean(
@@ -292,450 +353,697 @@ export function EvacuationPage({
     return markers;
   }, [origin, originSourceLabel, pointsState.points, activeFieldReports]);
 
-  return (
-    <div className="min-h-full w-full bg-cmd-ivory text-ink-primary">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-3 lg:flex-row lg:items-start lg:gap-6 lg:p-6">
-        {/* Panel Kiri (400px di lg+) */}
-        <section
-          aria-label="Kontrol pencarian rute evakuasi"
-          className="w-full shrink-0 space-y-4 rounded-xl border border-cmd-steel bg-cmd-well p-4 lg:w-[400px]"
+  const controlsAndRoutesContent = (
+    <div className="space-y-4">
+      {isOffline ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-md border border-dashed border-cmd-steel bg-cmd-ivory p-3 text-[14px] text-ink-primary"
         >
-          <header className="border-b border-cmd-steel pb-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h1 className="text-[24px] font-bold text-ink-primary">
-                Evakuasi Aman
-              </h1>
-              {isSimulationData ? (
-                <span className="rounded-md border border-cmd-steel bg-cmd-cyan px-2.5 py-1 text-[14px] text-ink-primary">
-                  Data simulasi
-                </span>
-              ) : null}
-            </div>
-            <p className="mt-2 text-[14px] text-ink-muted">
-              Pandu bukan kanal peringatan resmi. Ikuti arahan BPBD, PVMBG, dan
-              petugas setempat.
-            </p>
-          </header>
+          <WifiOff className="mt-0.5 h-5 w-5 shrink-0 text-cmd-navy" aria-hidden="true" />
+          <p>
+            Pencarian rute dinonaktifkan saat offline. Jangan gunakan hasil rute
+            lama sebagai rute aman.
+          </p>
+        </div>
+      ) : null}
 
-          {isOffline ? (
-            <div
-              role="status"
-              className="flex items-start gap-2.5 rounded-md border border-dashed border-cmd-steel bg-cmd-ivory p-3 text-[14px] text-ink-primary"
-            >
-              <WifiOff className="mt-0.5 h-5 w-5 shrink-0 text-cmd-navy" aria-hidden="true" />
-              <p>
-                Pencarian rute dinonaktifkan saat offline. Jangan gunakan hasil rute
-                lama sebagai rute aman.
-              </p>
-            </div>
-          ) : null}
+      <div className="space-y-2">
+        <h2 className="text-[20px] font-bold text-ink-primary">Titik Asal</h2>
+        <p className="text-[14px] text-ink-muted">
+          Lokasi aktif: <span className="text-ink-primary">{originSourceLabel}</span>{' '}
+          <span className="font-mono">
+            ({origin.lat.toFixed(5)}, {origin.lng.toFixed(5)})
+          </span>
+        </p>
 
-          <div className="space-y-2">
-            <h2 className="text-[20px] font-bold text-ink-primary">Titik Asal</h2>
-            <p className="text-[14px] text-ink-muted">
-              Lokasi aktif: <span className="text-ink-primary">{originSourceLabel}</span>{' '}
-              <span className="font-mono">
-                ({origin.lat.toFixed(5)}, {origin.lng.toFixed(5)})
-              </span>
-            </p>
-
-            <div className="flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={handleRequestGps}
-                disabled={locationBusy}
-                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md border border-cmd-steel bg-cmd-ivory px-4 text-[16px] font-bold text-ink-primary transition-opacity duration-150 hover:opacity-90 disabled:opacity-60 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
-              >
-                <Compass className="h-5 w-5 text-cmd-navy" aria-hidden="true" />
-                <span>
-                  {locationBusy ? 'Mengambil lokasi GPS...' : 'Gunakan Lokasi Saat Ini'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                aria-pressed={isPickingOnMap}
-                onClick={() => {
-                  if (onSelectOriginOnMap) {
-                    onSelectOriginOnMap();
-                  } else {
-                    setIsPickingOnMap((prev) => !prev);
-                  }
-                }}
-                className={`inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md border px-4 text-[16px] font-bold transition-opacity duration-150 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy ${
-                  isPickingOnMap
-                    ? 'border-cmd-navy bg-cmd-cyan text-ink-primary'
-                    : 'border-cmd-steel bg-cmd-ivory text-ink-primary hover:opacity-90'
-                }`}
-              >
-                <MapPin className="h-5 w-5 text-cmd-navy" aria-hidden="true" />
-                <span>
-                  {isPickingOnMap
-                    ? 'Ketuk Lokasi pada Peta...'
-                    : 'Pilih Titik di Peta'}
-                </span>
-              </button>
-            </div>
-
-            {locationDeniedMessage ? (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-md border border-hazard-yellow bg-cmd-ivory p-3 text-[14px] text-ink-primary"
-              >
-                <AlertTriangle
-                  className="mt-0.5 h-5 w-5 shrink-0 text-hazard-yellow"
-                  aria-hidden="true"
-                />
-                <p>{locationDeniedMessage}</p>
-              </div>
-            ) : null}
-
-            <div>
-              <label
-                htmlFor="manual-origin-select"
-                className="mb-1 block text-[14px] text-ink-muted"
-              >
-                Atau pilih titik asal manual
-              </label>
-              <select
-                id="manual-origin-select"
-                value={selectedPresetId}
-                onChange={(event) => handleSelectManualPreset(event.target.value)}
-                className="min-h-[48px] w-full rounded-md border border-cmd-steel bg-cmd-ivory px-3 text-[16px] text-ink-primary focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
-              >
-                {MANUAL_ORIGIN_PRESETS.map((preset) => (
-                  <option key={preset.id} value={preset.id}>
-                    {preset.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <span className="block text-[14px] text-ink-muted">Moda Perjalanan</span>
-            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Pilih moda perjalanan">
-              <button
-                type="button"
-                aria-pressed={mode === 'driving'}
-                onClick={() => setMode('driving')}
-                className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md border px-3 text-[16px] font-bold transition-opacity duration-150 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy ${
-                  mode === 'driving'
-                    ? 'border-cmd-navy bg-cmd-navy text-cmd-ivory'
-                    : 'border-cmd-steel bg-cmd-ivory text-ink-primary hover:opacity-90'
-                }`}
-              >
-                <Car className="h-5 w-5" aria-hidden="true" />
-                <span>Kendaraan</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={mode === 'walking'}
-                onClick={() => setMode('walking')}
-                className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md border px-3 text-[16px] font-bold transition-opacity duration-150 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy ${
-                  mode === 'walking'
-                    ? 'border-cmd-navy bg-cmd-navy text-cmd-ivory'
-                    : 'border-cmd-steel bg-cmd-ivory text-ink-primary hover:opacity-90'
-                }`}
-              >
-                <Footprints className="h-5 w-5" aria-hidden="true" />
-                <span>Jalan Kaki</span>
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="destination-point-select"
-              className="mb-1 block text-[14px] text-ink-muted"
-            >
-              Tujuan Evakuasi (opsional)
-            </label>
-            <select
-              id="destination-point-select"
-              value={selectedPointId}
-              onChange={(event) => setSelectedPointId(event.target.value)}
-              className="min-h-[48px] w-full rounded-md border border-cmd-steel bg-cmd-ivory px-3 text-[16px] text-ink-primary focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
-            >
-              <option value="">Semua Posko / TEA Terdekat</option>
-              {pointsState.points.map((point) => (
-                <option key={point.id} value={point.id}>
-                  {point.name}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={handleRequestGps}
+            disabled={locationBusy}
+            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md border border-cmd-steel bg-cmd-ivory px-4 text-[16px] font-bold text-ink-primary transition-opacity duration-150 hover:opacity-90 disabled:opacity-60 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
+          >
+            <Compass className="h-5 w-5 text-cmd-navy" aria-hidden="true" />
+            <span>
+              {locationBusy ? 'Mengambil lokasi GPS...' : 'Gunakan Lokasi Saat Ini'}
+            </span>
+          </button>
 
           <button
             type="button"
-            disabled={isOffline || routingState.loading}
-            onClick={() => void handleSearchRoutes()}
-            className={`inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md px-4 text-[16px] font-bold transition-opacity duration-150 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy ${
-              isOffline
-                ? 'cursor-not-allowed border border-dashed border-cmd-steel bg-cmd-ivory text-ink-muted opacity-70'
-                : 'bg-cmd-navy text-cmd-ivory hover:opacity-90 disabled:opacity-60'
+            aria-pressed={isPickingOnMap}
+            onClick={() => {
+              if (onSelectOriginOnMap) {
+                onSelectOriginOnMap();
+              } else {
+                setIsPickingOnMap((prev) => !prev);
+                setMobileSheet('closed');
+              }
+            }}
+            className={`inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md border px-4 text-[16px] font-bold transition-opacity duration-150 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy ${
+              isPickingOnMap
+                ? 'border-cmd-navy bg-cmd-cyan text-ink-primary'
+                : 'border-cmd-steel bg-cmd-ivory text-ink-primary hover:opacity-90'
             }`}
           >
-            <Navigation className="h-5 w-5" aria-hidden="true" />
+            <MapPin className="h-5 w-5 text-cmd-navy" aria-hidden="true" />
             <span>
-              {routingState.loading ? 'Mengevaluasi Rute...' : 'Cari Rute Evakuasi'}
+              {isPickingOnMap ? 'Ketuk Lokasi pada Peta...' : 'Pilih Titik di Peta'}
             </span>
           </button>
-        </section>
+        </div>
 
-        {/* Panel Kanan: Peta Evakuasi + Hasil Rute + Daftar Titik Evakuasi */}
-        <div className="flex-1 space-y-6">
-          <section
-            aria-label="Peta zona dan rute evakuasi"
-            className="h-[320px] w-full overflow-hidden rounded-xl border border-cmd-steel bg-cmd-well lg:h-[380px]"
+        {locationDeniedMessage ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-md border border-hazard-yellow bg-cmd-ivory p-3 text-[14px] text-ink-primary"
           >
-            <MapView
-              zones={loadedZones}
-              routes={mapRoutes}
-              markers={mapMarkers}
-              onPick={isPickingOnMap ? handleMapPick : undefined}
-              isSimulated={isSimulationData}
-              sourceLabel={
-                isSimulationData ? 'Data simulasi' : 'MAGMA Indonesia dan Petugas SAR'
-              }
-              updatedAt={zonesUpdatedAt}
-              className="h-full w-full"
+            <AlertTriangle
+              className="mt-0.5 h-5 w-5 shrink-0 text-hazard-yellow"
+              aria-hidden="true"
             />
-          </section>
+            <p>{locationDeniedMessage}</p>
+          </div>
+        ) : null}
 
-          <section
-            aria-label="Hasil pencarian rute aman"
-            className="space-y-3 rounded-xl border border-cmd-steel bg-cmd-well p-4"
+        <div>
+          <label
+            htmlFor="manual-origin-select"
+            className="mb-1 block text-[14px] text-ink-muted"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cmd-steel pb-3">
-              <h2 className="text-[20px] font-bold text-ink-primary">
-                Rute Terverifikasi
-              </h2>
-              {routingState.result ? (
-                <span className="text-[14px] text-ink-muted">
-                  Sumber: Zona dan laporan diperbarui{' '}
-                  {formatDateTimeWib(
-                    routingState.result.zonesUpdatedAt ??
-                      routingState.result.reportsUpdatedAt
-                  )}
-                </span>
-              ) : null}
+            Atau pilih titik asal manual
+          </label>
+          <select
+            id="manual-origin-select"
+            value={selectedPresetId}
+            onChange={(event) => handleSelectManualPreset(event.target.value)}
+            className="min-h-[48px] w-full rounded-md border border-cmd-steel bg-cmd-ivory px-3 text-[16px] text-ink-primary focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
+          >
+            {MANUAL_ORIGIN_PRESETS.map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                {preset.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <span className="block text-[14px] text-ink-muted">Moda Perjalanan</span>
+        <div
+          className="grid grid-cols-2 gap-2"
+          role="group"
+          aria-label="Pilih moda perjalanan"
+        >
+          <button
+            type="button"
+            aria-pressed={mode === 'driving'}
+            onClick={() => setMode('driving')}
+            className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md border px-3 text-[16px] font-bold transition-opacity duration-150 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy ${
+              mode === 'driving'
+                ? 'border-cmd-navy bg-cmd-navy text-cmd-ivory'
+                : 'border-cmd-steel bg-cmd-ivory text-ink-primary hover:opacity-90'
+            }`}
+          >
+            <Car className="h-5 w-5" aria-hidden="true" />
+            <span>Kendaraan</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === 'walking'}
+            onClick={() => setMode('walking')}
+            className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md border px-3 text-[16px] font-bold transition-opacity duration-150 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy ${
+              mode === 'walking'
+                ? 'border-cmd-navy bg-cmd-navy text-cmd-ivory'
+                : 'border-cmd-steel bg-cmd-ivory text-ink-primary hover:opacity-90'
+            }`}
+          >
+            <Footprints className="h-5 w-5" aria-hidden="true" />
+            <span>Jalan Kaki</span>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <label
+          htmlFor="destination-point-select"
+          className="mb-1 block text-[14px] text-ink-muted"
+        >
+          Tujuan Evakuasi (opsional)
+        </label>
+        <select
+          id="destination-point-select"
+          value={selectedPointId}
+          onChange={(event) => setSelectedPointId(event.target.value)}
+          className="min-h-[48px] w-full rounded-md border border-cmd-steel bg-cmd-ivory px-3 text-[16px] text-ink-primary focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
+        >
+          <option value="">Semua Posko / TEA Terdekat</option>
+          {pointsState.points.map((point) => (
+            <option key={point.id} value={point.id}>
+              {point.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <button
+        type="button"
+        disabled={isOffline || routingState.loading}
+        onClick={() => void handleSearchRoutes()}
+        className={`inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md px-4 text-[16px] font-bold transition-opacity duration-150 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy ${
+          isOffline
+            ? 'cursor-not-allowed border border-dashed border-cmd-steel bg-cmd-ivory text-ink-muted opacity-70'
+            : 'bg-cmd-navy text-cmd-ivory hover:opacity-90 disabled:opacity-60'
+        }`}
+      >
+        <Navigation className="h-5 w-5" aria-hidden="true" />
+        <span>
+          {routingState.loading ? 'Mengevaluasi Rute...' : 'Cari Rute Evakuasi'}
+        </span>
+      </button>
+
+      {/* Hasil pencarian rute aman */}
+      <section
+        aria-label="Hasil pencarian rute aman"
+        className="space-y-3 border-t border-cmd-steel pt-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-[20px] font-bold text-ink-primary">
+            Rute Terverifikasi
+          </h2>
+          {routingState.result ? (
+            <span className="text-[14px] text-ink-muted">
+              Sumber: Diperbarui{' '}
+              {formatDateTimeWib(
+                routingState.result.zonesUpdatedAt ??
+                  routingState.result.reportsUpdatedAt
+              )}
+            </span>
+          ) : null}
+        </div>
+
+        {routingState.result?.originInDanger ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-md border-2 border-hazard-red bg-cmd-ivory p-3 text-[16px] font-bold text-hazard-red"
+          >
+            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <span>Anda berada di Zona Bahaya</span>
+          </div>
+        ) : null}
+
+        {routingState.loading ? (
+          <p className="py-3 text-[16px] text-ink-muted">
+            Memeriksa zona bahaya dan laporan lapangan...
+          </p>
+        ) : routingState.error ? (
+          <div
+            role="alert"
+            className="space-y-3 rounded-md border border-hazard-red bg-cmd-ivory p-3 text-ink-primary"
+          >
+            <div className="flex items-start gap-2">
+              <AlertTriangle
+                className="mt-0.5 h-5 w-5 shrink-0 text-hazard-red"
+                aria-hidden="true"
+              />
+              <p className="text-[16px]">{routingState.error}</p>
             </div>
-
-            {routingState.result?.originInDanger ? (
-              <div
-                role="alert"
-                className="flex items-start gap-2.5 rounded-md border-2 border-hazard-red bg-cmd-ivory p-3 text-[16px] font-bold text-hazard-red"
+            {!isOffline ? (
+              <button
+                type="button"
+                onClick={() => void handleSearchRoutes()}
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-md border border-cmd-steel bg-cmd-well px-4 text-[16px] font-bold text-ink-primary transition-opacity duration-150 hover:opacity-90 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
               >
-                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                <span>Anda berada di Zona Bahaya</span>
-              </div>
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                <span>Coba lagi</span>
+              </button>
             ) : null}
+          </div>
+        ) : !routingState.result ? (
+          <p className="py-2 text-[14px] text-ink-muted">
+            Pilih titik asal dan moda perjalanan, lalu tekan Cari Rute Evakuasi.
+          </p>
+        ) : routingState.routes.length === 0 ? (
+          <div
+            role="status"
+            className="flex items-start gap-2.5 rounded-md border-2 border-hazard-red bg-cmd-ivory p-3 text-[16px] text-ink-primary"
+          >
+            <ShieldAlert
+              className="mt-0.5 h-5 w-5 shrink-0 text-hazard-red"
+              aria-hidden="true"
+            />
+            <p>Tidak ada rute terverifikasi. Hubungi petugas atau 112.</p>
+          </div>
+        ) : (
+          <ul className="space-y-3">
+            {routingState.routes.map((route) => {
+              const hasWarning = route.warnings.length > 0;
+              return (
+                <li
+                  key={route.id}
+                  className={`rounded-lg border-2 bg-cmd-ivory p-3 ${
+                    hasWarning ? 'border-hazard-yellow' : 'border-safe-emerald'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-[16px] font-bold text-ink-primary">
+                        {route.name}
+                      </h3>
+                      <p className="mt-1 text-[14px] text-ink-muted">
+                        Tujuan: {route.destination.name}
+                      </p>
+                    </div>
 
-            {routingState.loading ? (
-              <p className="py-4 text-[16px] text-ink-muted">
-                Memeriksa zona bahaya dan laporan lapangan...
-              </p>
-            ) : routingState.error ? (
-              <div
-                role="alert"
-                className="space-y-3 rounded-md border border-hazard-red bg-cmd-ivory p-4 text-ink-primary"
-              >
-                <div className="flex items-start gap-2">
-                  <AlertTriangle
-                    className="mt-0.5 h-5 w-5 shrink-0 text-hazard-red"
-                    aria-hidden="true"
-                  />
-                  <p className="text-[16px]">{routingState.error}</p>
-                </div>
-                {!isOffline ? (
-                  <button
-                    type="button"
-                    onClick={() => void handleSearchRoutes()}
-                    className="inline-flex min-h-[48px] items-center gap-2 rounded-md border border-cmd-steel bg-cmd-well px-4 text-[16px] font-bold text-ink-primary transition-opacity duration-150 hover:opacity-90 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
-                  >
-                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                    <span>Coba lagi</span>
-                  </button>
-                ) : null}
-              </div>
-            ) : !routingState.result ? (
-              <p className="py-2 text-[16px] text-ink-muted">
-                Pilih titik asal dan moda perjalanan, lalu tekan Cari Rute Evakuasi.
-              </p>
-            ) : routingState.routes.length === 0 ? (
-              <div
-                role="status"
-                className="flex items-start gap-2.5 rounded-md border-2 border-hazard-red bg-cmd-ivory p-4 text-[16px] text-ink-primary"
-              >
-                <ShieldAlert
-                  className="mt-0.5 h-5 w-5 shrink-0 text-hazard-red"
-                  aria-hidden="true"
-                />
-                <p>Tidak ada rute terverifikasi. Hubungi petugas atau 112.</p>
-              </div>
-            ) : (
-              <ul className="space-y-3">
-                {routingState.routes.map((route) => {
-                  const hasWarning = route.warnings.length > 0;
-                  return (
-                    <li
-                      key={route.id}
-                      className={`rounded-lg border-2 bg-cmd-ivory p-4 ${
-                        hasWarning ? 'border-hazard-yellow' : 'border-safe-emerald'
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[14px] text-ink-primary ${
+                        hasWarning
+                          ? 'border-hazard-yellow bg-cmd-well'
+                          : 'border-safe-emerald bg-cmd-well'
                       }`}
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <h3 className="text-[20px] font-bold text-ink-primary">
-                            {route.name}
-                          </h3>
-                          <p className="mt-1 text-[14px] text-ink-muted">
-                            Tujuan: {route.destination.name}
-                          </p>
-                        </div>
-
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[14px] text-ink-primary ${
-                            hasWarning
-                              ? 'border-hazard-yellow bg-cmd-well'
-                              : 'border-safe-emerald bg-cmd-well'
-                          }`}
-                        >
-                          {hasWarning ? (
-                            <AlertTriangle
-                              className="h-4 w-4 text-hazard-yellow"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <ShieldCheck
-                              className="h-4 w-4 text-safe-emerald"
-                              aria-hidden="true"
-                            />
-                          )}
-                          <span>
-                            {hasWarning ? 'RAWAN / TERBATAS' : 'AMAN TERVERIFIKASI'}
-                          </span>
-                        </span>
-                      </div>
-
-                      <div className="mt-3 flex flex-wrap items-center gap-4 text-[14px] text-ink-muted">
-                        <span>
-                          Jarak total:{' '}
-                          <span className="font-mono text-ink-primary">
-                            {formatDistanceLabel(route.totalDistanceM)}
-                          </span>
-                        </span>
-                        <span>
-                          Diverifikasi: {formatDateTimeWib(route.verifiedAt)} WIB
-                        </span>
-                      </div>
-
                       {hasWarning ? (
-                        <p className="mt-2 text-[14px] text-ink-primary">
-                          Peringatan: {route.warnings.join(', ')}
-                        </p>
-                      ) : null}
+                        <AlertTriangle
+                          className="h-4 w-4 text-hazard-yellow"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <ShieldCheck
+                          className="h-4 w-4 text-safe-emerald"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>{hasWarning ? 'RAWAN / TERBATAS' : 'AMAN'}</span>
+                    </span>
+                  </div>
 
-                      <div className="mt-4">
-                        <button
-                          type="button"
-                          onClick={() => setModalRoute(route)}
-                          className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md bg-cmd-navy px-4 text-[16px] font-bold text-cmd-ivory transition-opacity duration-150 hover:opacity-90 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
-                        >
-                          <Navigation className="h-5 w-5" aria-hidden="true" />
-                          <span>Navigasi via Google Maps</span>
-                        </button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
+                  <div className="mt-2 flex flex-wrap items-center gap-3 text-[14px] text-ink-muted">
+                    <span>
+                      Jarak:{' '}
+                      <span className="font-mono text-ink-primary">
+                        {formatDistanceLabel(route.totalDistanceM)}
+                      </span>
+                    </span>
+                    <span>
+                      Verifikasi: {formatDateTimeWib(route.verifiedAt)} WIB
+                    </span>
+                  </div>
 
-          <section
-            aria-label="Daftar titik evakuasi"
-            className="space-y-3 rounded-xl border border-cmd-steel bg-cmd-well p-4"
+                  {hasWarning ? (
+                    <p className="mt-2 text-[14px] text-ink-primary">
+                      Peringatan: {route.warnings.join(', ')}
+                    </p>
+                  ) : null}
+
+                  <div className="mt-3">
+                    <button
+                      type="button"
+                      onClick={() => setModalRoute(route)}
+                      className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md bg-cmd-navy px-4 text-[16px] font-bold text-cmd-ivory transition-opacity duration-150 hover:opacity-90 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
+                    >
+                      <Navigation className="h-5 w-5" aria-hidden="true" />
+                      <span>Navigasi via Google Maps</span>
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+
+  const evacuationPointsContent = (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-[20px] font-bold text-ink-primary">
+          Titik Evakuasi Aktif
+        </h2>
+        {pointsState.staleNotice ? (
+          <span className="text-[14px] text-ink-muted">
+            {pointsState.staleNotice}
+          </span>
+        ) : pointsState.updatedAt ? (
+          <span className="text-[14px] text-ink-muted">
+            Sumber: Kurasi SAR ({formatDateTimeWib(pointsState.updatedAt)} WIB)
+          </span>
+        ) : null}
+      </div>
+
+      {isSar ? (
+        <div className="rounded-lg border border-cmd-steel bg-cmd-ivory p-3">
+          <button
+            type="button"
+            aria-expanded={sarFormOpen}
+            onClick={() => setSarFormOpen((prev) => !prev)}
+            className="inline-flex min-h-[48px] w-full items-center justify-between gap-2 rounded-md px-2 text-[16px] font-bold text-ink-primary focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cmd-steel pb-3">
-              <h2 className="text-[20px] font-bold text-ink-primary">
-                Titik Evakuasi Aktif
-              </h2>
-              {pointsState.isFromCache ? (
-                <span className="text-[14px] text-ink-muted">
-                  Data lama, diperbarui pukul {formatTimeHHMM(pointsState.cachedAt)}
-                </span>
-              ) : pointsState.updatedAt ? (
-                <span className="text-[14px] text-ink-muted">
-                  Sumber: Kurasi SAR ({formatDateTimeWib(pointsState.updatedAt)} WIB)
-                </span>
-              ) : null}
-            </div>
+            <span className="inline-flex items-center gap-2">
+              <Plus className="h-5 w-5 text-cmd-navy" aria-hidden="true" />
+              <span>Tambah Titik Evakuasi (SAR)</span>
+            </span>
+            {sarFormOpen ? (
+              <ChevronUp className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-5 w-5" aria-hidden="true" />
+            )}
+          </button>
 
-            {pointsState.loading ? (
-              <p className="py-4 text-[16px] text-ink-muted">
-                Memuat daftar titik evakuasi...
-              </p>
-            ) : pointsState.error ? (
-              <div
-                role="alert"
-                className="space-y-3 rounded-md border border-hazard-red bg-cmd-ivory p-4"
-              >
-                <div className="flex items-start gap-2">
-                  <AlertTriangle
-                    className="mt-0.5 h-5 w-5 shrink-0 text-hazard-red"
-                    aria-hidden="true"
+          {sarFormOpen ? (
+            <form
+              onSubmit={(event) => void handleCreatePointSubmit(event)}
+              className="mt-3 space-y-3 border-t border-cmd-steel pt-3"
+            >
+              {sarFormError ? (
+                <div
+                  role="alert"
+                  className="rounded-md border border-hazard-red bg-cmd-well p-2.5 text-[14px] text-hazard-red"
+                >
+                  {sarFormError}
+                </div>
+              ) : null}
+              {sarFormSuccess ? (
+                <div
+                  role="status"
+                  className="rounded-md border border-safe-emerald bg-cmd-well p-2.5 text-[14px] text-ink-primary"
+                >
+                  {sarFormSuccess}
+                </div>
+              ) : null}
+
+              <div>
+                <label htmlFor="sar-point-name" className="mb-1 block text-[14px] text-ink-muted">
+                  Nama Posko / TEA
+                </label>
+                <input
+                  id="sar-point-name"
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={120}
+                  value={newPointName}
+                  onChange={(e) => setNewPointName(e.target.value)}
+                  placeholder="Posko Darurat Sektor Timur"
+                  className="min-h-[48px] w-full rounded-md border border-cmd-steel bg-cmd-well px-3 text-[16px] text-ink-primary focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="sar-point-address" className="mb-1 block text-[14px] text-ink-muted">
+                  Alamat
+                </label>
+                <input
+                  id="sar-point-address"
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={240}
+                  value={newPointAddress}
+                  onChange={(e) => setNewPointAddress(e.target.value)}
+                  placeholder="Kecamatan Cepogo, Boyolali"
+                  className="min-h-[48px] w-full rounded-md border border-cmd-steel bg-cmd-well px-3 text-[16px] text-ink-primary focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label htmlFor="sar-point-lat" className="mb-1 block text-[14px] text-ink-muted">
+                    Latitude
+                  </label>
+                  <input
+                    id="sar-point-lat"
+                    type="number"
+                    step="any"
+                    required
+                    value={newPointLat}
+                    onChange={(e) => setNewPointLat(e.target.value)}
+                    className="min-h-[48px] w-full rounded-md border border-cmd-steel bg-cmd-well px-3 text-[16px] text-ink-primary focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
                   />
-                  <p className="text-[16px] text-ink-primary">{pointsState.error}</p>
+                </div>
+                <div>
+                  <label htmlFor="sar-point-lng" className="mb-1 block text-[14px] text-ink-muted">
+                    Longitude
+                  </label>
+                  <input
+                    id="sar-point-lng"
+                    type="number"
+                    step="any"
+                    required
+                    value={newPointLng}
+                    onChange={(e) => setNewPointLng(e.target.value)}
+                    className="min-h-[48px] w-full rounded-md border border-cmd-steel bg-cmd-well px-3 text-[16px] text-ink-primary focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="sar-point-capacity" className="mb-1 block text-[14px] text-ink-muted">
+                  Kapasitas (jiwa, opsional)
+                </label>
+                <input
+                  id="sar-point-capacity"
+                  type="number"
+                  min={1}
+                  value={newPointCapacity}
+                  onChange={(e) => setNewPointCapacity(e.target.value)}
+                  className="min-h-[48px] w-full rounded-md border border-cmd-steel bg-cmd-well px-3 text-[16px] text-ink-primary focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={sarSubmitting || isOffline}
+                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md bg-cmd-navy px-4 text-[16px] font-bold text-cmd-ivory transition-opacity duration-150 hover:opacity-90 disabled:opacity-60 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
+              >
+                <span>
+                  {sarSubmitting ? 'Menyimpan...' : 'Simpan Titik Evakuasi'}
+                </span>
+              </button>
+            </form>
+          ) : null}
+        </div>
+      ) : null}
+
+      {pointsState.loading ? (
+        <p className="py-4 text-[16px] text-ink-muted">
+          Memuat daftar titik evakuasi...
+        </p>
+      ) : pointsState.error ? (
+        <div
+          role="alert"
+          className="space-y-3 rounded-md border border-hazard-red bg-cmd-ivory p-4"
+        >
+          <div className="flex items-start gap-2">
+            <AlertTriangle
+              className="mt-0.5 h-5 w-5 shrink-0 text-hazard-red"
+              aria-hidden="true"
+            />
+            <p className="text-[16px] text-ink-primary">{pointsState.error}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void pointsState.retry()}
+            className="inline-flex min-h-[48px] items-center gap-2 rounded-md border border-cmd-steel bg-cmd-well px-4 text-[16px] font-bold text-ink-primary transition-opacity duration-150 hover:opacity-90 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            <span>Coba lagi</span>
+          </button>
+        </div>
+      ) : pointsState.points.length === 0 ? (
+        <p className="py-2 text-[16px] text-ink-muted">
+          Belum ada titik evakuasi aktif yang tersedia.
+        </p>
+      ) : (
+        <ul className="space-y-3">
+          {pointsState.points.map((point) => (
+            <li
+              key={point.id}
+              className="rounded-lg border border-cmd-steel bg-cmd-ivory p-3"
+            >
+              <h3 className="text-[16px] font-bold text-ink-primary">
+                {point.name}
+              </h3>
+              <p className="mt-1 text-[14px] text-ink-muted">{point.address}</p>
+              <div className="mt-2 flex flex-wrap gap-3 text-[14px] text-ink-muted">
+                {point.distanceM !== undefined ? (
+                  <span>
+                    Jarak:{' '}
+                    <span className="font-mono text-ink-primary">
+                      {formatDistanceLabel(point.distanceM)}
+                    </span>
+                  </span>
+                ) : null}
+                {point.capacity !== null ? (
+                  <span>
+                    Kapasitas:{' '}
+                    <span className="font-mono text-ink-primary">
+                      {point.capacity} jiwa
+                    </span>
+                  </span>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="relative flex h-full w-full flex-col overflow-hidden bg-cmd-ivory text-ink-primary lg:flex-row">
+      {/* Panel Kiri Desktop (400px pada lg+) */}
+      <aside
+        aria-label="Panel evakuasi aman"
+        className="hidden h-full w-[400px] shrink-0 flex-col border-r border-cmd-steel bg-cmd-well lg:flex"
+      >
+        <header className="border-b border-cmd-steel p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="text-[24px] font-bold text-ink-primary">
+              Evakuasi Aman
+            </h1>
+            {isSimulationData ? (
+              <span className="rounded-md border border-cmd-steel bg-cmd-cyan px-2.5 py-1 text-[14px] text-ink-primary">
+                Data simulasi
+              </span>
+            ) : null}
+          </div>
+          <p className="mt-2 text-[14px] text-ink-muted">
+            Pandu bukan kanal peringatan resmi. Ikuti arahan BPBD, PVMBG, dan
+            petugas setempat.
+          </p>
+
+          <div
+            role="tablist"
+            aria-label="Bagian evakuasi"
+            className="mt-3 grid grid-cols-2 gap-2"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={desktopTab === 'routes'}
+              onClick={() => setDesktopTab('routes')}
+              className={`min-h-[48px] rounded-md border px-3 text-[16px] font-bold transition-opacity duration-150 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy ${
+                desktopTab === 'routes'
+                  ? 'border-cmd-navy bg-cmd-navy text-cmd-ivory'
+                  : 'border-cmd-steel bg-cmd-ivory text-ink-primary hover:opacity-90'
+              }`}
+            >
+              Rute Aman
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={desktopTab === 'points'}
+              onClick={() => setDesktopTab('points')}
+              className={`min-h-[48px] rounded-md border px-3 text-[16px] font-bold transition-opacity duration-150 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy ${
+                desktopTab === 'points'
+                  ? 'border-cmd-navy bg-cmd-navy text-cmd-ivory'
+                  : 'border-cmd-steel bg-cmd-ivory text-ink-primary hover:opacity-90'
+              }`}
+            >
+              Titik Evakuasi ({pointsState.points.length})
+            </button>
+          </div>
+        </header>
+
+        <div className="flex-1 overflow-y-auto tactical-scroll p-4">
+          {desktopTab === 'routes'
+            ? controlsAndRoutesContent
+            : evacuationPointsContent}
+        </div>
+      </aside>
+
+      {/* Peta Penuh (Desktop & Mobile Background) */}
+      <div className="relative flex-1 min-h-0 w-full">
+        <MapView
+          zones={loadedZones}
+          routes={mapRoutes}
+          markers={mapMarkers}
+          onPick={isPickingOnMap ? handleMapPick : undefined}
+          isSimulated={isSimulationData}
+          sourceLabel={
+            isSimulationData ? 'Data simulasi' : 'MAGMA Indonesia dan Petugas SAR'
+          }
+          updatedAt={zonesUpdatedAt}
+          className="h-full w-full"
+        />
+
+        {isPickingOnMap ? (
+          <div
+            role="status"
+            className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-md border-2 border-cmd-navy bg-cmd-ivory px-3 py-2 text-[14px] text-ink-primary"
+          >
+            Ketuk lokasi pada peta untuk menetapkan titik asal
+          </div>
+        ) : null}
+
+        {/* Mobile Bottom Sheet (< lg, 375 px) */}
+        <div className="lg:hidden absolute inset-x-0 bottom-0 z-20 flex flex-col">
+          {mobileSheet !== 'closed' ? (
+            <section
+              aria-label="Detail evakuasi mobile"
+              className="max-h-[65vh] overflow-y-auto tactical-scroll rounded-t-xl border-t-2 border-cmd-steel bg-cmd-well p-4"
+            >
+              <div className="mb-3 flex items-center justify-between gap-2 border-b border-cmd-steel pb-2">
+                <div>
+                  <h1 className="text-[20px] font-bold text-ink-primary">
+                    {mobileSheet === 'routes' ? 'Evakuasi Aman' : 'Titik Evakuasi'}
+                  </h1>
+                  <p className="text-[14px] text-ink-muted">
+                    Pandu bukan kanal peringatan resmi. Ikuti arahan BPBD, PVMBG, dan
+                    petugas setempat.
+                  </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => void pointsState.retry()}
-                  className="inline-flex min-h-[48px] items-center gap-2 rounded-md border border-cmd-steel bg-cmd-well px-4 text-[16px] font-bold text-ink-primary transition-opacity duration-150 hover:opacity-90 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
+                  onClick={() => setMobileSheet('closed')}
+                  aria-label="Tutup panel bawah"
+                  className="inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-md border border-cmd-steel bg-cmd-ivory text-ink-primary focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
                 >
-                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                  <span>Coba lagi</span>
+                  <ChevronDown className="h-5 w-5" aria-hidden="true" />
                 </button>
               </div>
-            ) : pointsState.points.length === 0 ? (
-              <p className="py-2 text-[16px] text-ink-muted">
-                Belum ada titik evakuasi aktif yang tersedia.
-              </p>
-            ) : (
-              <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {pointsState.points.map((point) => (
-                  <li
-                    key={point.id}
-                    className="rounded-lg border border-cmd-steel bg-cmd-ivory p-3"
-                  >
-                    <h3 className="text-[16px] font-bold text-ink-primary">
-                      {point.name}
-                    </h3>
-                    <p className="mt-1 text-[14px] text-ink-muted">{point.address}</p>
-                    <div className="mt-2 flex flex-wrap gap-3 text-[14px] text-ink-muted">
-                      {point.distanceM !== undefined ? (
-                        <span>
-                          Jarak:{' '}
-                          <span className="font-mono text-ink-primary">
-                            {formatDistanceLabel(point.distanceM)}
-                          </span>
-                        </span>
-                      ) : null}
-                      {point.capacity !== null ? (
-                        <span>
-                          Kapasitas:{' '}
-                          <span className="font-mono text-ink-primary">
-                            {point.capacity} jiwa
-                          </span>
-                        </span>
-                      ) : null}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+
+              {mobileSheet === 'routes'
+                ? controlsAndRoutesContent
+                : evacuationPointsContent}
+            </section>
+          ) : null}
+
+          <div className="grid grid-cols-2 gap-2 border-t border-cmd-steel bg-cmd-ivory p-2">
+            <button
+              type="button"
+              aria-expanded={mobileSheet === 'routes'}
+              onClick={() =>
+                setMobileSheet((prev) => (prev === 'routes' ? 'closed' : 'routes'))
+              }
+              className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md border px-3 text-[16px] font-bold transition-opacity duration-150 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy ${
+                mobileSheet === 'routes'
+                  ? 'border-cmd-navy bg-cmd-navy text-cmd-ivory'
+                  : 'border-cmd-steel bg-cmd-well text-ink-primary'
+              }`}
+            >
+              <Navigation className="h-4 w-4" aria-hidden="true" />
+              <span>Rute Aman</span>
+            </button>
+            <button
+              type="button"
+              aria-expanded={mobileSheet === 'points'}
+              onClick={() =>
+                setMobileSheet((prev) => (prev === 'points' ? 'closed' : 'points'))
+              }
+              className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md border px-3 text-[16px] font-bold transition-opacity duration-150 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy ${
+                mobileSheet === 'points'
+                  ? 'border-cmd-navy bg-cmd-navy text-cmd-ivory'
+                  : 'border-cmd-steel bg-cmd-well text-ink-primary'
+              }`}
+            >
+              <MapPin className="h-4 w-4" aria-hidden="true" />
+              <span>Titik ({pointsState.points.length})</span>
+            </button>
+          </div>
         </div>
       </div>
 
