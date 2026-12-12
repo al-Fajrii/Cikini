@@ -1,7 +1,10 @@
+export { ManualZonePanel, type ManualZonePanelProps } from './components/ManualZonePanel.tsx';
 export { MapView } from './components/MapView.tsx';
 export {
+  fromGeoJsonCoord,
   fromGeoJsonPosition,
   isValidLatLng,
+  toGeoJsonCoord,
   toGeoJsonPosition,
   type BlockingReport,
   type LatLng,

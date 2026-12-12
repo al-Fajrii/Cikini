@@ -1,51 +1,17 @@
 import type { LineString, Polygon } from 'geojson';
+import type { LatLng, ZoneLevel, ZoneShape } from '../../shared/contracts/geo.ts';
 
-export type LatLng = {
-  lat: number;
-  lng: number;
-};
-
-export type ZoneLevel = 'AMAN' | 'RAWAN' | 'BAHAYA';
-
-export type ZoneShape = {
-  id: string;
-  level: ZoneLevel;
-  geometry: Polygon;
-};
-
-export type BlockingReport = {
-  id: string;
-  location: LatLng;
-  radiusM: number;
-};
-
-/**
- * Validate coordinate bounds in WGS84.
- */
-export function isValidLatLng(point: LatLng): boolean {
-  return (
-    Number.isFinite(point.lat) &&
-    Number.isFinite(point.lng) &&
-    point.lat >= -90 &&
-    point.lat <= 90 &&
-    point.lng >= -180 &&
-    point.lng <= 180
-  );
-}
-
-/**
- * Convert { lat, lng } to GeoJSON position [lng, lat].
- */
-export function toGeoJsonPosition(point: LatLng): [number, number] {
-  return [point.lng, point.lat];
-}
-
-/**
- * Convert GeoJSON position [lng, lat] to { lat, lng }.
- */
-export function fromGeoJsonPosition(position: [number, number]): LatLng {
-  return { lat: position[1], lng: position[0] };
-}
+export {
+  fromGeoJsonCoord,
+  fromGeoJsonPosition,
+  isValidLatLng,
+  toGeoJsonCoord,
+  toGeoJsonPosition,
+  type BlockingReport,
+  type LatLng,
+  type ZoneLevel,
+  type ZoneShape,
+} from '../../shared/contracts/geo.ts';
 
 export type HazardKind = 'VOLCANIC' | 'LANDSLIDE';
 export type ZoneDataSource = 'MAGMA' | 'MANUAL';
@@ -86,6 +52,7 @@ export interface MapViewProps {
   markers?: MapMarker[];
   onPick?: (coords: LatLng) => void;
   isSimulated?: boolean;
+  isCached?: boolean;
   sourceLabel?: string;
   updatedAt?: string;
   className?: string;
@@ -128,6 +95,131 @@ export interface MagmaGroundMovementItem {
   lng: number;
   occurredAt: string;
   source: string;
+}
+
+export interface MagmaLoginResponse {
+  token: string;
+  type: string;
+  days_remaining: number;
+  expired_at: string;
+}
+
+export interface MagmaVarListItem {
+  ga_code: string;
+  smithsonian_id: number;
+  ga_nama_gapi: string;
+  ga_kab_gapi: string;
+  ga_prov_gapi: string;
+  ga_koter_gapi: string;
+  ga_elev_gapi: number;
+  ga_lon_gapi: number;
+  ga_lat_gapi: number;
+  ga_status: 1 | 2 | 3 | 4;
+  has_vona: boolean;
+  url: string;
+  since: {
+    date: string;
+    timezone_type: number;
+    timezone: string;
+  };
+}
+
+export interface MagmaStatusLevelBucket {
+  level: 1 | 2 | 3 | 4;
+  status: string;
+  jumlah: number;
+  daftar_gunungapi: string[];
+}
+
+export interface MagmaVolcanoListStatusResponse {
+  url: string;
+  latest: MagmaStatusLevelBucket[];
+}
+
+export interface MagmaPressReleaseItem {
+  id: string;
+  title: string;
+  route?: string;
+  letter_number?: string;
+  date: string;
+  author?: string;
+  volcano: {
+    code: string;
+    name: string;
+  };
+  thumbnail?: string;
+  detail_url: string;
+}
+
+export interface MagmaVarDetailItem {
+  gunung_api: {
+    code: string;
+    nama: string;
+    deskripsi: string;
+    status: 1 | 2 | 3 | 4;
+    koordinat: {
+      latitude: number;
+      longitude: number;
+    };
+    elevation: number;
+  };
+  laporan_terakhir: {
+    noticenumber: string;
+    tanggal: string;
+    dibuat_oleh: string;
+    visual: {
+      deskripsi: string;
+      lainnya?: string;
+      foto?: string;
+    };
+    klimatologi: {
+      deskripsi: string;
+    };
+    gempa: {
+      deskripsi: string[];
+    };
+    rekomendasi: string;
+  };
+  url: string;
+}
+
+export interface MagmaGroundMovementLatestReport {
+  id: string;
+  pelapor: string;
+  judul: string;
+  local_datetime: string;
+  iso_datetime: string;
+  updated_at: string;
+  rekomendasi: string[];
+  detailUrl?: string;
+}
+
+export interface MagmaMyLocationResponse {
+  provinsi: string;
+  kab_kota: string;
+  volcano: {
+    id: number;
+    namobj: string;
+    remark: string;
+    indga: number;
+  } | null;
+  ground_movement: {
+    id: number;
+    unsur: string;
+    keterangan: string;
+    wilayah: string;
+    zona: string;
+  } | null;
+  earthquake: {
+    kelas: string;
+    namobj: string;
+  } | null;
+  tsunami: unknown | null;
+}
+
+export interface MagmaMapLayersResponse {
+  workspaces: string[];
+  layers: unknown[];
 }
 
 export interface MagmaAdapterResult<T> {

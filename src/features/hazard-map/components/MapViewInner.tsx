@@ -3,6 +3,7 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import { Crosshair, Minus, Plus, ShieldAlert, TriangleAlert } from 'lucide-react';
+import { formatCacheStaleLabel } from '../server/zones-service.ts';
 import { MAP_TOKENS, ZONE_PAINT_SPECS } from '../tokens.ts';
 import type { MapMarker, MapRouteShape, MapViewProps, ZoneLevel, ZoneShape } from '../types.ts';
 
@@ -37,21 +38,25 @@ function buildMarkerElement(marker: MapMarker): HTMLElement {
   const wrapper = document.createElement('button');
   wrapper.type = 'button';
   wrapper.className =
-    'min-h-[48px] min-w-[48px] flex items-center justify-center gap-1 cursor-pointer focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cmd-navy focus-visible:outline-offset-2';
+    'h-12 w-12 cursor-pointer focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cmd-navy focus-visible:outline-offset-2';
   wrapper.setAttribute('aria-label', marker.title);
+
+  const inner = document.createElement('span');
+  inner.className = 'relative flex h-12 w-12 items-center justify-center';
 
   const badge = document.createElement('span');
   if (marker.isBlocking || marker.kind === 'blocked_report') {
     badge.className =
-      'inline-flex items-center gap-1 px-2 py-1 rounded-[4px] bg-cmd-well border-[4px] border-hazard-red text-[14px] font-bold text-ink-primary';
+      'inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-cmd-well border-[3px] border-hazard-red text-[14px] font-bold text-ink-primary whitespace-nowrap';
     badge.textContent = marker.statusLabel ?? 'Terblokir';
   } else {
     badge.className =
-      'inline-flex items-center gap-1 px-2 py-1 rounded-[4px] bg-cmd-ivory border-2 border-cmd-navy text-[14px] font-bold text-ink-primary';
+      'inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-cmd-ivory border-2 border-cmd-navy text-[14px] font-bold text-ink-primary whitespace-nowrap';
     badge.textContent = marker.statusLabel ?? marker.title;
   }
 
-  wrapper.appendChild(badge);
+  inner.appendChild(badge);
+  wrapper.appendChild(inner);
   return wrapper;
 }
 
@@ -165,6 +170,7 @@ export const MapViewInner: React.FC<MapViewProps> = ({
   markers = [],
   onPick,
   isSimulated = false,
+  isCached = false,
   sourceLabel = 'MAGMA Indonesia / PVMBG',
   updatedAt,
   className = '',
@@ -270,7 +276,7 @@ export const MapViewInner: React.FC<MapViewProps> = ({
         buildSafePopupContent(marker.title, lines)
       );
 
-      const instance = new maplibregl.Marker({ element: el })
+      const instance = new maplibregl.Marker({ element: el, anchor: 'center' })
         .setLngLat([marker.location.lng, marker.location.lat])
         .setPopup(popup)
         .addTo(map);
@@ -294,6 +300,11 @@ export const MapViewInner: React.FC<MapViewProps> = ({
         {isSimulated && (
           <div className="px-3 py-2 rounded-[4px] bg-cmd-well border-2 border-hazard-yellow text-[14px] font-bold text-ink-primary">
             Data simulasi
+          </div>
+        )}
+        {isCached && updatedAt && (
+          <div className="px-3 py-2 rounded-[4px] bg-cmd-well border-2 border-cmd-steel text-[14px] font-bold text-ink-primary">
+            {formatCacheStaleLabel(updatedAt)}
           </div>
         )}
       </div>
