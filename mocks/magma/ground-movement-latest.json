@@ -1,0 +1,26 @@
+{
+  "data": [
+    {
+      "id": "gm-merapi-nw-01",
+      "title": "Kejadian Gerakan Tanah Lereng Barat Laut",
+      "province": "Jawa Tengah",
+      "regency": "Boyolali",
+      "lat": -7.5280,
+      "lng": 110.3980,
+      "occurredAt": "2026-12-12T04:30:00Z",
+      "source": "MAGMA Indonesia / PVMBG (Simulasi)"
+    },
+    {
+      "id": "gm-merapi-ne-02",
+      "title": "Kejadian Gerakan Tanah Tebing Selo - Cepogo",
+      "province": "Jawa Tengah",
+      "regency": "Boyolali",
+      "lat": -7.4960,
+      "lng": 110.4880,
+      "occurredAt": "2026-12-12T05:15:00Z",
+      "source": "MAGMA Indonesia / PVMBG (Simulasi)"
+    }
+  ],
+  "source": "MAGMA Indonesia (Simulasi)",
+  "sourceUpdatedAt": "2026-12-12T06:00:00Z"
+}

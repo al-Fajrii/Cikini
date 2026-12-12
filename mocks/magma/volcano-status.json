@@ -1,0 +1,13 @@
+{
+  "data": [
+    {
+      "code": "MER",
+      "name": "Gunung Merapi",
+      "alertLevel": "Level III SIAGA",
+      "statusCode": 3,
+      "updatedAt": "2026-12-12T06:00:00Z"
+    }
+  ],
+  "source": "MAGMA Indonesia (Simulasi)",
+  "sourceUpdatedAt": "2026-12-12T06:00:00Z"
+}
