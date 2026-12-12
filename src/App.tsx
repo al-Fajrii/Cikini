@@ -6,14 +6,17 @@ import {
   Radio,
   Radar,
   Search,
+  ShieldCheck,
   SlidersHorizontal,
+  User,
   X,
   Zap,
 } from 'lucide-react';
 import { LeftControlPanel } from './components/LeftControlPanel';
 import { OneTapReportModal } from './components/OneTapReportModal';
-import { RightReportFeed } from './components/RightReportFeed';
 import { TacticalMap } from './components/TacticalMap';
+import { Modal } from './components/ui';
+import { AuthPanel, useAuth } from './features/auth';
 import { getPendingSyncItems } from './db/offlineDb';
 import {
   DEFAULT_VOLCANO_STATUS,
@@ -106,8 +109,9 @@ export function App() {
 
   // Field Reports — Fajri (polling 15 detik, mock fallback, blockingReports untuk Irsyad)
   const { reports: fieldReports, loading: frLoading, error: frError, lastUpdated: frLastUpdated, isMock: frIsMock, refresh: frRefresh } = useFieldReports();
-  // TODO Jam 28: ganti dengan auth Mervin — requireRole('SAR')
-  const isSar = true;
+  const { user } = useAuth();
+  const isSar = user?.role === 'SAR';
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isCreateReportOpen, setIsCreateReportOpen] = useState(false);
   const [pickedLocation] = useState<{ lat: number; lng: number } | null>(null);
 
@@ -497,6 +501,12 @@ export function App() {
                 <Radar className="h-3 w-3 text-[#059669] shrink-0" aria-hidden="true" />
                 GPS: CONNECTED • 12 ACTIVE FIELD UNITS
               </span>
+
+              {pendingSyncCount > 0 && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cmd-well border border-cmd-steel text-[10px] font-bold uppercase tracking-wider text-ink-primary tabular-telemetry">
+                  ANTREAN SYNC: {pendingSyncCount}
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -572,6 +582,22 @@ export function App() {
           <div className="hidden sm:block text-xs font-mono font-bold text-[#162238] whitespace-nowrap tabular-telemetry">
             {dateTimeWib}
           </div>
+
+          {/* Auth Button — Mervin */}
+          <button
+            type="button"
+            onClick={() => setIsAuthModalOpen(true)}
+            className="tactical-focus cursor-pointer inline-flex items-center gap-1.5 min-h-[48px] px-3 py-1.5 rounded-lg bg-cmd-ivory border border-cmd-steel text-xs font-bold text-ink-primary hover:border-cmd-navy transition-colors"
+          >
+            {user?.role === 'SAR' ? (
+              <ShieldCheck className="h-4 w-4 text-safe-emerald shrink-0" aria-hidden="true" />
+            ) : (
+              <User className="h-4 w-4 text-cmd-navy shrink-0" aria-hidden="true" />
+            )}
+            <span className="max-w-[120px] truncate">
+              {user ? `${user.name} (${user.role})` : 'Masuk'}
+            </span>
+          </button>
 
           {/* Restore Desktop Right Feed if closed */}
           {!showDesktopRightPanel && (
@@ -816,6 +842,15 @@ export function App() {
         onCreated={() => { void frRefresh(); showToast('Laporan lapangan berhasil dikirim.'); }}
         pickedLocation={pickedLocation}
       />
+
+      {/* AUTH MODAL — Mervin */}
+      <Modal
+        open={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        title="Akun Pandu"
+      >
+        <AuthPanel />
+      </Modal>
     </div>
   );
 }
