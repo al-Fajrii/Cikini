@@ -437,15 +437,15 @@ export function App() {
 
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#F0EFE0] text-[#162238] select-none">
-      {/* FULL-WIDTH DOCKED TOP TACTICAL HEADER BAR */}
-      <header className="relative z-30 shrink-0 bg-cmd-ivory border-b border-cmd-steel px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      {/* FULL-WIDTH DOCKED TOP TACTICAL HEADER BAR (mobile-first) */}
+      <header className="relative z-30 shrink-0 bg-cmd-ivory border-b border-cmd-steel px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         {/* Left: PANDU Emblem + Title */}
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <div
             aria-hidden="true"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cmd-well border-2 border-cmd-navy"
+            className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full bg-cmd-well border-2 border-cmd-navy"
           >
-            <svg viewBox="0 0 36 36" className="h-7 w-7">
+            <svg viewBox="0 0 36 36" className="h-6 w-6 sm:h-7 sm:w-7">
               <circle cx="18" cy="18" r="15" className="fill-cmd-ivory stroke-cmd-steel" strokeWidth="1.6" />
               <path d="M18 7.5 L25.5 23.5 L10.5 23.5 Z" className="fill-cmd-navy" />
               <path d="M18 13 L21.8 21.5 L14.2 21.5 Z" className="fill-cmd-ivory" />
@@ -455,16 +455,16 @@ export function App() {
 
           <div className="min-w-0">
             <h1 className="text-[16px] font-bold tracking-[0.06em] uppercase text-ink-primary truncate leading-tight">
-              PANDU <span className="text-cmd-navy">TACTICAL MAPPING</span>
+              PANDU <span className="hidden sm:inline text-cmd-navy">TACTICAL MAPPING</span>
             </h1>
-            <p className="text-[14px] text-ink-muted truncate leading-tight">
+            <p className="hidden sm:block text-[14px] text-ink-muted truncate leading-tight">
               Sistem Evakuasi &amp; Pemetaan Kebencanaan
             </p>
           </div>
         </div>
 
-        {/* Right: Search Input + Date/Time WIB + Nav + Auth */}
-        <div className="flex flex-wrap items-center gap-2.5 ml-auto">
+        {/* Right: Search Input + Date/Time WIB + Desktop Nav + Auth */}
+        <div className="flex items-center gap-2 sm:gap-2.5 ml-auto">
           <div className="relative hidden md:block w-56 xl:w-64">
             <Search
               className="h-4 w-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -535,11 +535,11 @@ export function App() {
             {dateTimeWib}
           </div>
 
-          {/* Navigasi Peta / Evakuasi - Irsyad */}
+          {/* Navigasi Peta / Evakuasi Desktop (Mobile ada di bottom bar) */}
           <div
             role="tablist"
             aria-label="Tampilan utama Pandu"
-            className="inline-flex items-center gap-1 rounded-lg border border-cmd-steel bg-cmd-well p-1"
+            className="hidden lg:inline-flex items-center gap-1 rounded-lg border border-cmd-steel bg-cmd-well p-1"
           >
             <button
               type="button"
@@ -580,7 +580,7 @@ export function App() {
             ) : (
               <User className="h-4 w-4 text-cmd-navy shrink-0" aria-hidden="true" />
             )}
-            <span className="max-w-[140px] truncate">
+            <span className="max-w-[96px] sm:max-w-[140px] truncate">
               {user ? `${user.name} (${user.role})` : 'Masuk'}
             </span>
           </button>
@@ -713,12 +713,12 @@ export function App() {
         {/* MOBILE SLIDE-UP DRAWER SHEET (< lg) */}
         {mobileSheet !== 'none' && (
           <div
-            className="lg:hidden fixed inset-0 z-40 flex flex-col justify-end bg-[#0B0F19]/75 backdrop-blur-xs"
+            className="lg:hidden fixed inset-0 z-40 flex flex-col justify-end bg-ink-primary/70 transition-opacity duration-200 ease-out"
             onClick={(e) => {
               if (e.target === e.currentTarget) setMobileSheet('none');
             }}
           >
-            <div className="w-full h-[78vh] max-h-[680px]">
+            <div className="w-full h-[76vh] max-h-[680px] transition-transform duration-200 ease-out">
               {mobileSheet === 'controls' ? (
                 <LeftControlPanel
                   volcanoStatus={volcanoStatus}
@@ -755,55 +755,83 @@ export function App() {
           </div>
         )}
 
-        {/* MOBILE THUMB-ZONE BOTTOM NAVIGATION & ONE-TAP ACTION BAR (< lg, >= 48px targets, gap-2) */}
+        {/* MOBILE THUMB-ZONE BOTTOM NAVIGATION (< lg, >= 48px targets) */}
         <nav
           aria-label="Navigasi taktis mobile PANDU"
-          className="lg:hidden pointer-events-auto absolute inset-x-0 bottom-0 z-30 bg-[#F0EFE0]/95 border-t border-[#4688BD] backdrop-blur-md px-3 pt-2.5 pb-safe"
+          className="lg:hidden pointer-events-auto absolute inset-x-0 bottom-0 z-30 bg-cmd-ivory border-t border-cmd-steel px-3 pt-2 pb-safe space-y-2"
         >
-          <div className="grid grid-cols-[auto_auto_1fr] items-center gap-2">
+          {isSar && (
+            <button
+              type="button"
+              onClick={() => { setMobileSheet('none'); setIsCreateReportOpen(true); }}
+              className="tactical-focus cursor-pointer w-full min-h-[48px] px-4 rounded-lg bg-cmd-navy hover:opacity-90 text-cmd-ivory font-bold text-[14px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-200 ease-out"
+            >
+              <AlertOctagon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Buat Laporan Lapangan</span>
+            </button>
+          )}
+
+          <div className="grid grid-cols-4 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveView('peta');
+                setMobileSheet('none');
+              }}
+              aria-pressed={activeView === 'peta' && mobileSheet === 'none'}
+              className={`tactical-focus cursor-pointer min-h-[48px] px-2 rounded-lg border text-[14px] font-bold flex items-center justify-center gap-1.5 transition-all duration-200 ease-out ${
+                activeView === 'peta' && mobileSheet === 'none'
+                  ? 'bg-cmd-navy border-cmd-navy text-cmd-ivory'
+                  : 'bg-cmd-well border-cmd-steel text-ink-primary hover:border-cmd-navy'
+              }`}
+            >
+              <span>Peta</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMobileSheet('none');
+                setActiveView('evakuasi');
+              }}
+              aria-pressed={false}
+              className="tactical-focus cursor-pointer min-h-[48px] px-2 rounded-lg border text-[14px] font-bold flex items-center justify-center gap-1.5 transition-all duration-200 ease-out bg-cmd-well border-cmd-steel text-ink-primary hover:border-cmd-navy"
+            >
+              <span>Evakuasi</span>
+            </button>
+
             <button
               type="button"
               onClick={() =>
                 setMobileSheet((prev) => (prev === 'controls' ? 'none' : 'controls'))
               }
               aria-expanded={mobileSheet === 'controls'}
-              className={`tactical-focus cursor-pointer min-h-[48px] px-3.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors duration-150 ${
+              className={`tactical-focus cursor-pointer min-h-[48px] px-2 rounded-lg border text-[14px] font-bold flex items-center justify-center gap-1 transition-all duration-200 ease-out ${
                 mobileSheet === 'controls'
-                  ? 'bg-[#83D7EA]/55 border-[#304B8E] text-[#162238]'
-                  : 'bg-[#83D7EA]/30 border-[#4688BD] text-[#162238]'
+                  ? 'bg-cmd-navy border-cmd-navy text-cmd-ivory'
+                  : 'bg-cmd-well border-cmd-steel text-ink-primary hover:border-cmd-navy'
               }`}
             >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              <span>Kontrol</span>
+              <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">Kontrol</span>
             </button>
 
             <button
               type="button"
               onClick={() => setMobileSheet((prev) => (prev === 'reports' ? 'none' : 'reports'))}
               aria-expanded={mobileSheet === 'reports'}
-              className={`tactical-focus cursor-pointer min-h-[48px] px-3.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors duration-150 ${
+              className={`tactical-focus cursor-pointer min-h-[48px] px-2 rounded-lg border text-[14px] font-bold flex items-center justify-center gap-1 transition-all duration-200 ease-out ${
                 mobileSheet === 'reports'
-                  ? 'bg-[#83D7EA]/55 border-[#304B8E] text-[#162238]'
-                  : 'bg-[#83D7EA]/30 border-[#4688BD] text-[#162238]'
+                  ? 'bg-cmd-navy border-cmd-navy text-cmd-ivory'
+                  : 'bg-cmd-well border-cmd-steel text-ink-primary hover:border-cmd-navy'
               }`}
             >
-              <Radio className="h-4 w-4 text-[#304B8E]" aria-hidden="true" />
-              <span>Laporan</span>
-              <span className="px-1.5 py-0.5 rounded-full bg-[#F0EFE0] text-[10px] font-mono tabular-telemetry text-[#162238]">
+              <Radio className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">Laporan</span>
+              <span className="px-1.5 py-0.5 rounded-full bg-cmd-ivory text-[12px] font-mono tabular-telemetry text-ink-primary">
                 {fieldReports.filter((r) => !r.resolvedAt).length}
               </span>
             </button>
-
-            {isSar && (
-              <button
-                type="button"
-                onClick={() => { setMobileSheet('none'); setIsCreateReportOpen(true); }}
-                className="tactical-focus cursor-pointer min-h-[48px] px-4 rounded-xl bg-[#304B8E] hover:bg-[#253B73] active:brightness-95 text-white font-extrabold text-xs uppercase tracking-wider shadow-navy-glow flex items-center justify-center gap-2 transition-colors duration-150"
-              >
-                <AlertOctagon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">BUAT LAPORAN</span>
-              </button>
-            )}
           </div>
         </nav>
 
@@ -812,13 +840,39 @@ export function App() {
           <button
             type="button"
             onClick={handleToggleSquadNavigation}
-            className="lg:hidden tactical-focus cursor-pointer absolute right-3 bottom-24 z-30 min-h-[44px] px-3.5 rounded-full bg-[#10B981] text-[#0B0F19] font-extrabold text-xs uppercase tracking-wider shadow-lg flex items-center gap-1.5"
+            className="lg:hidden tactical-focus cursor-pointer absolute right-3 bottom-24 z-30 min-h-[48px] px-4 rounded-full bg-safe-emerald text-ink-primary font-bold text-[14px] uppercase tracking-wider flex items-center gap-1.5 transition-all duration-200 ease-out"
           >
             <Navigation className="h-4 w-4" aria-hidden="true" />
             <span>Stop Nav</span>
           </button>
         )}
       </main>
+      )}
+
+      {/* Mobile bottom bar when viewing Evakuasi */}
+      {activeView === 'evakuasi' && (
+        <nav
+          aria-label="Navigasi mobile evakuasi PANDU"
+          className="lg:hidden shrink-0 bg-cmd-ivory border-t border-cmd-steel px-3 py-2 pb-safe"
+        >
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveView('peta')}
+              className="tactical-focus cursor-pointer min-h-[48px] px-3 rounded-lg border border-cmd-steel bg-cmd-well text-[14px] font-bold text-ink-primary hover:border-cmd-navy transition-all duration-200 ease-out"
+            >
+              Peta
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('evakuasi')}
+              aria-pressed="true"
+              className="tactical-focus cursor-pointer min-h-[48px] px-3 rounded-lg border border-cmd-navy bg-cmd-navy text-[14px] font-bold text-cmd-ivory transition-all duration-200 ease-out"
+            >
+              Evakuasi
+            </button>
+          </div>
+        </nav>
       )}
 
       {/* ONE-TAP REPORT MODAL */}

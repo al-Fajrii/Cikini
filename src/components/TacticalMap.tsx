@@ -927,21 +927,21 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         </div>
       </div>
 
-      {/* Legenda selalu terlihat, ringkas 2 kolom agar tidak menutupi area peta */}
+      {/* Legenda selalu terlihat: bar atas ringkas di mobile, kartu kanan bawah di md+ */}
       <aside
         aria-label="Legenda peta dan batasan resmi"
-        className={`pointer-events-auto absolute bottom-20 md:bottom-4 z-10 max-w-[330px] transition-[opacity,transform] duration-150 ${
-          rightSidebarOpen ? 'lg:right-[336px] right-3' : 'right-3'
+        className={`pointer-events-auto absolute top-3 left-3 right-3 md:top-auto md:left-auto md:bottom-4 z-10 md:max-w-[330px] transition-all duration-200 ease-out ${
+          rightSidebarOpen ? 'lg:right-[336px] md:right-3' : 'md:right-3'
         }`}
       >
-        <div className="rounded-[4px] bg-cmd-ivory border-2 border-cmd-steel px-3 py-2 space-y-1.5 text-[14px] text-ink-primary">
-          <div className="flex items-center justify-between gap-2 font-bold">
+        <div className="rounded-lg bg-cmd-ivory border border-cmd-steel px-3 py-2 space-y-1.5 text-[14px] text-ink-primary">
+          <div className="hidden md:flex items-center justify-between gap-2 font-bold">
             <span className="flex items-center gap-1.5">
               <ShieldAlert className="h-4 w-4 text-ink-primary shrink-0" aria-hidden="true" />
               <span>Legenda Peta</span>
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+          <div className="flex flex-wrap md:grid md:grid-cols-2 gap-x-3 gap-y-1">
             <div className="flex items-center gap-1.5">
               <span className="h-3.5 w-4 rounded-[4px] bg-hazard-red/55 border-[3px] border-hazard-red shrink-0" />
               <span className="font-bold">BAHAYA</span>
@@ -958,15 +958,15 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
               <span className="h-1.5 w-4 rounded-[4px] bg-safe-emerald shrink-0" />
               <span className="font-bold">Rute SAR</span>
             </div>
-            <div className="flex items-center gap-1.5 col-span-2">
+            <div className="hidden md:flex items-center gap-1.5 col-span-2">
               <TriangleAlert className="h-4 w-4 text-ink-primary shrink-0" aria-hidden="true" />
               <span className="font-bold">Terblokir (klik pin untuk detail)</span>
             </div>
           </div>
-          <div className="pt-1 border-t border-cmd-steel text-[14px] text-ink-muted">
+          <div className="hidden md:block pt-1 border-t border-cmd-steel text-[14px] text-ink-muted">
             Area tanpa zona bukan Zona Aman.
           </div>
-          <div className="text-[14px] text-ink-muted">
+          <div className="hidden md:block text-[14px] text-ink-muted">
             Pandu bukan kanal peringatan resmi. Ikuti arahan BPBD, PVMBG, dan petugas setempat.
           </div>
         </div>
