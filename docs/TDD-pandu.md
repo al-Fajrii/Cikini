@@ -112,22 +112,28 @@ GeoJSON memakai urutan `[lng, lat]`. Objek `LatLng` memakai `{ lat, lng }`. Konv
 DATABASE_URL=
 AUTH_SECRET=
 AUTH_URL=
-MAGMA_BASE_URL=
-MAGMA_USERNAME=
-MAGMA_PASSWORD=
+MAGMA_BASE_URL=https://vsi.esdm.go.id/data
+MAGMA_APP_ID=
+MAGMA_APP_SECRET=
+MAGMA_TOKEN=
 SAR_INVITE_CODE=
 CRON_SECRET=
+VITE_API_BASE_URL=
+VITE_ORS_API_KEY=
+VITE_MAGMA_MOCK=1
 ```
+
+Catatan keamanan: `MAGMA_BASE_URL`, `MAGMA_APP_ID`, `MAGMA_APP_SECRET`, dan `MAGMA_TOKEN` hanya boleh disimpan di environment server (tanpa prefiks `VITE_` atau `NEXT_PUBLIC_`) dan tidak boleh dimasukkan ke Git.
 
 ---
 
 ## 2. Integrasi MAGMA Indonesia
 
-Daftar endpoint berikut berasal dari README publik proyek peserta lain, bukan dokumentasi resmi. Adi WAJIB memverifikasinya terhadap dokumentasi dan akun resmi pada jam 0 sampai 4, termasuk base path, bentuk respons, dan kuota.
+Kredensial operasional yang diterima menggunakan base URL `https://vsi.esdm.go.id/data` dengan `MAGMA_APP_ID`, `MAGMA_APP_SECRET`, dan `MAGMA_TOKEN`. Daftar path endpoint dan format header autentikasi di bawah `https://vsi.esdm.go.id/data` wajib diverifikasi dari dokumentasi resmi sebelum dihubungkan ke proxy server (daftar berikut masih acuan awal dan belum diverifikasi untuk skema app-id/token).
 
 | Endpoint (belum diverifikasi) | Pemakaian | Cache |
 |-------------------------------|-----------|-------|
-| `POST /login/stakeholder` | Token akses | Selama token berlaku |
+| `POST /login/stakeholder` | Token akses / refresh (bila berlaku) | Selama token berlaku |
 | `GET /v2/volcano/list` | Koordinat gunung api | 24 jam |
 | `GET /v2/volcano/list/status` | Level aktivitas | 2 menit |
 | `GET /v2/volcano/var/{code}` | Rekomendasi aktivitas | 15 menit |
