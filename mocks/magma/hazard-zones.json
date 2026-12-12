@@ -1,0 +1,81 @@
+{
+  "data": [
+    {
+      "id": "zone-merapi-krb3",
+      "name": "Zona Bahaya KRB III Merapi",
+      "hazard": "VOLCANIC",
+      "level": "BAHAYA",
+      "source": "MANUAL",
+      "sourceRef": "PVMBG-MERAPI-KRB3-2026",
+      "sourceNote": "Batas poligon KRB III Gunung Merapi disalin dari rekomendasi resmi PVMBG tanpa ekstraksi teks otomatis.",
+      "sourceUpdatedAt": "2026-12-12T06:00:00Z",
+      "isActive": true,
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [110.4461, -7.4957],
+            [110.4810, -7.5089],
+            [110.4914, -7.5407],
+            [110.4810, -7.5725],
+            [110.4461, -7.5857],
+            [110.4112, -7.5725],
+            [110.4008, -7.5407],
+            [110.4112, -7.5089],
+            [110.4461, -7.4957]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "zone-merapi-landslide-ne",
+      "name": "Zona Rawan Gerakan Tanah Selo - Cepogo",
+      "hazard": "LANDSLIDE",
+      "level": "RAWAN",
+      "source": "MANUAL",
+      "sourceRef": "PVMBG-GT-SELO-2026",
+      "sourceNote": "Zona rawan gerakan tanah sektor Selo - Cepogo berdasarkan peta prakiraan PVMBG.",
+      "sourceUpdatedAt": "2026-12-12T06:00:00Z",
+      "isActive": true,
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [110.472, -7.482],
+            [110.498, -7.486],
+            [110.506, -7.503],
+            [110.489, -7.512],
+            [110.468, -7.501],
+            [110.472, -7.482]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "zone-merapi-safe-tea",
+      "name": "Zona Aman Posko Utama Selo dan TEA",
+      "hazard": "VOLCANIC",
+      "level": "AMAN",
+      "source": "MANUAL",
+      "sourceRef": "BPBD-BOYOLALI-TEA-2026",
+      "sourceNote": "Area ditetapkan eksplisit sebagai titik evakuasi oleh BPBD dan BASARNAS setempat.",
+      "sourceUpdatedAt": "2026-12-12T06:00:00Z",
+      "isActive": true,
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [110.452, -7.475],
+            [110.502, -7.468],
+            [110.526, -7.498],
+            [110.518, -7.526],
+            [110.465, -7.514],
+            [110.452, -7.475]
+          ]
+        ]
+      }
+    }
+  ],
+  "source": "Data simulasi MAGMA dan BPBD",
+  "sourceUpdatedAt": "2026-12-12T06:00:00Z"
+}

@@ -1,0 +1,22 @@
+{
+  "data": [
+    {
+      "code": "MER",
+      "name": "Gunung Merapi",
+      "province": "Jawa Tengah dan DI Yogyakarta",
+      "lat": -7.5407,
+      "lng": 110.4461,
+      "elevationM": 2968
+    },
+    {
+      "code": "KLD",
+      "name": "Gunung Kelud",
+      "province": "Jawa Timur",
+      "lat": -7.9300,
+      "lng": 112.3080,
+      "elevationM": 1731
+    }
+  ],
+  "source": "MAGMA Indonesia (Simulasi)",
+  "sourceUpdatedAt": "2026-12-12T06:00:00Z"
+}
