@@ -1,9 +1,14 @@
 import type { Polygon } from 'geojson';
 
-export type LatLng = {
-  lat: number;
-  lng: number;
-};
+/**
+ * Kontrak geometri lintas fitur.
+ * Konversi koordinat HANYA lewat helper di file ini.
+ *
+ * GeoJSON memakai urutan [lng, lat].
+ * Objek LatLng memakai { lat, lng }.
+ */
+
+export type LatLng = { lat: number; lng: number };
 
 export type ZoneLevel = 'AMAN' | 'RAWAN' | 'BAHAYA';
 
@@ -19,9 +24,6 @@ export type BlockingReport = {
   radiusM: number;
 };
 
-/**
- * Validate coordinate bounds in WGS84.
- */
 export function isValidLatLng(point: LatLng): boolean {
   return (
     Number.isFinite(point.lat) &&
@@ -33,16 +35,20 @@ export function isValidLatLng(point: LatLng): boolean {
   );
 }
 
-/**
- * Convert { lat, lng } to GeoJSON position [lng, lat].
- */
-export function toGeoJsonPosition(point: LatLng): [number, number] {
+/** GeoJSON [lng, lat] -> LatLng { lat, lng } */
+export function fromGeoJsonCoord(coord: [number, number]): LatLng {
+  return { lat: coord[1], lng: coord[0] };
+}
+
+/** LatLng { lat, lng } -> GeoJSON [lng, lat] */
+export function toGeoJsonCoord(point: LatLng): [number, number] {
   return [point.lng, point.lat];
 }
 
-/**
- * Convert GeoJSON position [lng, lat] to { lat, lng }.
- */
+export function toGeoJsonPosition(point: LatLng): [number, number] {
+  return toGeoJsonCoord(point);
+}
+
 export function fromGeoJsonPosition(position: [number, number]): LatLng {
-  return { lat: position[1], lng: position[0] };
+  return fromGeoJsonCoord(position);
 }
