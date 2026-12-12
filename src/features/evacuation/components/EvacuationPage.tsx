@@ -903,11 +903,6 @@ export function EvacuationPage({
             <h1 className="text-[24px] font-bold text-ink-primary">
               Evakuasi Aman
             </h1>
-            {isSimulationData ? (
-              <span className="rounded-md border border-cmd-steel bg-cmd-cyan px-2.5 py-1 text-[14px] text-ink-primary">
-                Data simulasi
-              </span>
-            ) : null}
           </div>
           <p className="mt-2 text-[14px] text-ink-muted">
             Pandu bukan kanal peringatan resmi. Ikuti arahan BPBD, PVMBG, dan
@@ -979,12 +974,12 @@ export function EvacuationPage({
           </div>
         ) : null}
 
-        {/* Mobile Bottom Sheet (< lg, 375 px) */}
-        <div className="lg:hidden absolute inset-x-0 bottom-0 z-20 flex flex-col">
+        {/* Mobile Floating Sheet & Action Pills (< lg, 375 px) */}
+        <div className="lg:hidden pointer-events-none absolute inset-x-3 bottom-[76px] z-20 flex flex-col gap-2">
           {mobileSheet !== 'closed' ? (
             <section
               aria-label="Detail evakuasi mobile"
-              className="max-h-[65vh] overflow-y-auto tactical-scroll rounded-t-xl border-t-2 border-cmd-steel bg-cmd-well p-4"
+              className="pointer-events-auto max-h-[60vh] overflow-y-auto tactical-scroll rounded-2xl border border-cmd-steel bg-cmd-well p-4 transition-all duration-200 ease-out"
             >
               <div className="mb-3 flex items-center justify-between gap-2 border-b border-cmd-steel pb-2">
                 <div>
@@ -1000,7 +995,7 @@ export function EvacuationPage({
                   type="button"
                   onClick={() => setMobileSheet('closed')}
                   aria-label="Tutup panel bawah"
-                  className="inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-md border border-cmd-steel bg-cmd-ivory text-ink-primary focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy"
+                  className="inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-xl border border-cmd-steel bg-cmd-ivory text-ink-primary focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy transition-all duration-200 ease-out"
                 >
                   <ChevronDown className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -1012,17 +1007,17 @@ export function EvacuationPage({
             </section>
           ) : null}
 
-          <div className="grid grid-cols-2 gap-2 border-t border-cmd-steel bg-cmd-ivory p-2">
+          <div className="pointer-events-auto grid grid-cols-2 gap-2">
             <button
               type="button"
               aria-expanded={mobileSheet === 'routes'}
               onClick={() =>
                 setMobileSheet((prev) => (prev === 'routes' ? 'closed' : 'routes'))
               }
-              className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md border px-3 text-[16px] font-bold transition-opacity duration-150 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy ${
+              className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border px-3 text-[14px] font-bold transition-all duration-200 ease-out focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy ${
                 mobileSheet === 'routes'
                   ? 'border-cmd-navy bg-cmd-navy text-cmd-ivory'
-                  : 'border-cmd-steel bg-cmd-well text-ink-primary'
+                  : 'border-cmd-steel bg-cmd-ivory text-ink-primary hover:border-cmd-navy'
               }`}
             >
               <Navigation className="h-4 w-4" aria-hidden="true" />
@@ -1034,10 +1029,10 @@ export function EvacuationPage({
               onClick={() =>
                 setMobileSheet((prev) => (prev === 'points' ? 'closed' : 'points'))
               }
-              className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md border px-3 text-[16px] font-bold transition-opacity duration-150 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy ${
+              className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border px-3 text-[14px] font-bold transition-all duration-200 ease-out focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-cmd-navy ${
                 mobileSheet === 'points'
                   ? 'border-cmd-navy bg-cmd-navy text-cmd-ivory'
-                  : 'border-cmd-steel bg-cmd-well text-ink-primary'
+                  : 'border-cmd-steel bg-cmd-ivory text-ink-primary hover:border-cmd-navy'
               }`}
             >
               <MapPin className="h-4 w-4" aria-hidden="true" />

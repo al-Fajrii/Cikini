@@ -755,23 +755,23 @@ export function App() {
           </div>
         )}
 
-        {/* MOBILE THUMB-ZONE BOTTOM NAVIGATION (< lg, >= 48px targets) */}
+        {/* MOBILE FLOATING BOTTOM NAVIGATION (< lg, >= 48px targets) */}
         <nav
           aria-label="Navigasi taktis mobile PANDU"
-          className="lg:hidden pointer-events-auto absolute inset-x-0 bottom-0 z-30 bg-cmd-ivory border-t border-cmd-steel px-3 pt-2 pb-safe space-y-2"
+          className="lg:hidden pointer-events-none fixed inset-x-3 bottom-3 z-30 flex flex-col gap-2"
         >
           {isSar && (
             <button
               type="button"
               onClick={() => { setMobileSheet('none'); setIsCreateReportOpen(true); }}
-              className="tactical-focus cursor-pointer w-full min-h-[48px] px-4 rounded-lg bg-cmd-navy hover:opacity-90 text-cmd-ivory font-bold text-[14px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-200 ease-out"
+              className="pointer-events-auto tactical-focus cursor-pointer w-full min-h-[48px] px-4 rounded-full bg-cmd-navy hover:opacity-90 text-cmd-ivory font-bold text-[14px] uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-200 ease-out"
             >
               <AlertOctagon className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Buat Laporan Lapangan</span>
             </button>
           )}
 
-          <div className="grid grid-cols-4 items-center gap-1.5">
+          <div className="pointer-events-auto grid grid-cols-4 items-center gap-1.5 rounded-2xl border border-cmd-steel bg-cmd-ivory p-1.5">
             <button
               type="button"
               onClick={() => {
@@ -779,10 +779,10 @@ export function App() {
                 setMobileSheet('none');
               }}
               aria-pressed={activeView === 'peta' && mobileSheet === 'none'}
-              className={`tactical-focus cursor-pointer min-h-[48px] px-2 rounded-lg border text-[14px] font-bold flex items-center justify-center gap-1.5 transition-all duration-200 ease-out ${
+              className={`tactical-focus cursor-pointer min-h-[48px] px-2 rounded-xl text-[14px] font-bold flex items-center justify-center gap-1.5 transition-all duration-200 ease-out ${
                 activeView === 'peta' && mobileSheet === 'none'
-                  ? 'bg-cmd-navy border-cmd-navy text-cmd-ivory'
-                  : 'bg-cmd-well border-cmd-steel text-ink-primary hover:border-cmd-navy'
+                  ? 'bg-cmd-navy text-cmd-ivory'
+                  : 'bg-cmd-well text-ink-primary hover:bg-cmd-ivory'
               }`}
             >
               <span>Peta</span>
@@ -795,7 +795,7 @@ export function App() {
                 setActiveView('evakuasi');
               }}
               aria-pressed={false}
-              className="tactical-focus cursor-pointer min-h-[48px] px-2 rounded-lg border text-[14px] font-bold flex items-center justify-center gap-1.5 transition-all duration-200 ease-out bg-cmd-well border-cmd-steel text-ink-primary hover:border-cmd-navy"
+              className="tactical-focus cursor-pointer min-h-[48px] px-2 rounded-xl text-[14px] font-bold flex items-center justify-center gap-1.5 transition-all duration-200 ease-out bg-cmd-well text-ink-primary hover:bg-cmd-ivory"
             >
               <span>Evakuasi</span>
             </button>
@@ -806,10 +806,10 @@ export function App() {
                 setMobileSheet((prev) => (prev === 'controls' ? 'none' : 'controls'))
               }
               aria-expanded={mobileSheet === 'controls'}
-              className={`tactical-focus cursor-pointer min-h-[48px] px-2 rounded-lg border text-[14px] font-bold flex items-center justify-center gap-1 transition-all duration-200 ease-out ${
+              className={`tactical-focus cursor-pointer min-h-[48px] px-2 rounded-xl text-[14px] font-bold flex items-center justify-center gap-1 transition-all duration-200 ease-out ${
                 mobileSheet === 'controls'
-                  ? 'bg-cmd-navy border-cmd-navy text-cmd-ivory'
-                  : 'bg-cmd-well border-cmd-steel text-ink-primary hover:border-cmd-navy'
+                  ? 'bg-cmd-navy text-cmd-ivory'
+                  : 'bg-cmd-well text-ink-primary hover:bg-cmd-ivory'
               }`}
             >
               <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -820,10 +820,10 @@ export function App() {
               type="button"
               onClick={() => setMobileSheet((prev) => (prev === 'reports' ? 'none' : 'reports'))}
               aria-expanded={mobileSheet === 'reports'}
-              className={`tactical-focus cursor-pointer min-h-[48px] px-2 rounded-lg border text-[14px] font-bold flex items-center justify-center gap-1 transition-all duration-200 ease-out ${
+              className={`tactical-focus cursor-pointer min-h-[48px] px-2 rounded-xl text-[14px] font-bold flex items-center justify-center gap-1 transition-all duration-200 ease-out ${
                 mobileSheet === 'reports'
-                  ? 'bg-cmd-navy border-cmd-navy text-cmd-ivory'
-                  : 'bg-cmd-well border-cmd-steel text-ink-primary hover:border-cmd-navy'
+                  ? 'bg-cmd-navy text-cmd-ivory'
+                  : 'bg-cmd-well text-ink-primary hover:bg-cmd-ivory'
               }`}
             >
               <Radio className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -849,17 +849,17 @@ export function App() {
       </main>
       )}
 
-      {/* Mobile bottom bar when viewing Evakuasi */}
+      {/* Mobile floating bottom bar when viewing Evakuasi */}
       {activeView === 'evakuasi' && (
         <nav
           aria-label="Navigasi mobile evakuasi PANDU"
-          className="lg:hidden shrink-0 bg-cmd-ivory border-t border-cmd-steel px-3 py-2 pb-safe"
+          className="lg:hidden fixed inset-x-3 bottom-3 z-30 rounded-2xl border border-cmd-steel bg-cmd-ivory p-1.5"
         >
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
               onClick={() => setActiveView('peta')}
-              className="tactical-focus cursor-pointer min-h-[48px] px-3 rounded-lg border border-cmd-steel bg-cmd-well text-[14px] font-bold text-ink-primary hover:border-cmd-navy transition-all duration-200 ease-out"
+              className="tactical-focus cursor-pointer min-h-[48px] px-3 rounded-xl bg-cmd-well text-[14px] font-bold text-ink-primary hover:bg-cmd-ivory transition-all duration-200 ease-out"
             >
               Peta
             </button>
@@ -867,7 +867,7 @@ export function App() {
               type="button"
               onClick={() => setActiveView('evakuasi')}
               aria-pressed="true"
-              className="tactical-focus cursor-pointer min-h-[48px] px-3 rounded-lg border border-cmd-navy bg-cmd-navy text-[14px] font-bold text-cmd-ivory transition-all duration-200 ease-out"
+              className="tactical-focus cursor-pointer min-h-[48px] px-3 rounded-xl bg-cmd-navy text-[14px] font-bold text-cmd-ivory transition-all duration-200 ease-out"
             >
               Evakuasi
             </button>
