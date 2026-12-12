@@ -1,12 +1,44 @@
 {
-  "data": {
-    "code": "MER",
-    "name": "Gunung Merapi",
-    "alertLevel": "Level III SIAGA",
-    "observationWindow": "2026-12-12T00:00:00Z/2026-12-12T06:00:00Z",
-    "recommendation": "Masyarakat agar tidak melakukan kegiatan apa pun di daerah potensi bahaya sesuai arahan resmi PVMBG dan BPBD setempat. Waspadai bahaya lahar dan awan panas guguran di alur sungai berhulu Merapi.",
-    "windDirection": "Barat Daya - Barat",
-    "source": "MAGMA Indonesia / PVMBG (Simulasi)",
-    "sourceUpdatedAt": "2026-12-12T06:00:00Z"
-  }
+  "data": [
+    {
+      "gunung_api": {
+        "code": "MER",
+        "nama": "Merapi",
+        "deskripsi": "Terletak di Kab/Kota Boyolali, Daerah Istimewa Yogyakarta dan Jawa Tengah pada koordinat -7.542 LU, 110.442 BT dengan ketinggian 2968.0 mdpl (Data simulasi)",
+        "status": 3,
+        "koordinat": {
+          "latitude": -7.542,
+          "longitude": 110.442
+        },
+        "elevation": 2968.0
+      },
+      "laporan_terakhir": {
+        "noticenumber": "202612122400",
+        "tanggal": "2026-12-12",
+        "dibuat_oleh": "Petugas Pengamatan Merapi (Simulasi)",
+        "visual": {
+          "deskripsi": "Asap kawah utama berwarna putih dengan intensitas sedang.",
+          "lainnya": "Nihil",
+          "foto": "https://magma.vsi.esdm.go.id/img/ga/MER/MER202612122400.png"
+        },
+        "klimatologi": {
+          "deskripsi": "Cuaca cerah hingga berawan, angin lemah ke arah barat daya dan barat."
+        },
+        "gempa": {
+          "deskripsi": [
+            "12 kali gempa Guguran dengan amplitudo 3.0-18.0 mm.",
+            "8 kali gempa Hybrid/Fase Banyak dengan amplitudo 4.0-12.0 mm."
+          ],
+          "grafik": ""
+        },
+        "rekomendasi": "Potensi bahaya saat ini berupa guguran lava dan awan panas guguran sesuai arahan resmi PVMBG dan BPBD setempat. Masyarakat agar tidak melakukan kegiatan apa pun di daerah potensi bahaya."
+      },
+      "url": "https://vsi.esdm.go.id/data/api/v2/volcano/var/MER/MER/202612122400",
+      "share": {
+        "url": "https://magma.esdm.go.id/volcano/activity-report/merapi-simulasi/detail",
+        "description": "Laporan 24 Jam Aktivitas Gunung Api Merapi (Data simulasi).",
+        "photo": "https://magma.vsi.esdm.go.id/img/ga/MER/MER202612122400.png"
+      }
+    }
+  ]
 }

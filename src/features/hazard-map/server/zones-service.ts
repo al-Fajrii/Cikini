@@ -102,3 +102,20 @@ export function mapLegacyRecordsToZoneShapes(records: HazardZoneRecord[]): ZoneS
   }
   return shapes;
 }
+
+/**
+ * Format label data cache sesuai TDD bagian 6.2: "Data lama, diperbarui pukul HH.mm".
+ */
+export function formatCacheStaleLabel(isoTimestamp: string): string {
+  const parsed = Date.parse(isoTimestamp);
+  if (!Number.isFinite(parsed)) {
+    return 'Data lama, diperbarui pukul --.--';
+  }
+  const formatted = new Date(parsed).toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Jakarta',
+  });
+  return `Data lama, diperbarui pukul ${formatted.replace(':', '.')}`;
+}

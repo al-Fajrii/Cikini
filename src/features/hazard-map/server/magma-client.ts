@@ -1,3 +1,4 @@
+import { getClientEnv } from '../../../shared/lib/env.ts';
 import type { MagmaAdapterResult } from '../types.ts';
 
 export interface FetchValidatedMagmaOptions<T> {
@@ -16,8 +17,7 @@ export interface FetchValidatedMagmaOptions<T> {
  */
 export function resolveMagmaMockMode(explicitMock?: boolean): boolean {
   if (typeof explicitMock === 'boolean') return explicitMock;
-  const env = (import.meta as { env?: Record<string, string | undefined> }).env;
-  return env?.VITE_MAGMA_MOCK === '1';
+  return getClientEnv().magmaMock;
 }
 
 /**

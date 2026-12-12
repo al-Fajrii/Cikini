@@ -1,13 +1,29 @@
 {
-  "data": [
+  "url": "https://vsi.esdm.go.id",
+  "latest": [
     {
-      "code": "MER",
-      "name": "Gunung Merapi",
-      "alertLevel": "Level III SIAGA",
-      "statusCode": 3,
-      "updatedAt": "2026-12-12T06:00:00Z"
+      "level": 1,
+      "status": "Level I (Normal)",
+      "jumlah": 1,
+      "daftar_gunungapi": ["Kelud"]
+    },
+    {
+      "level": 2,
+      "status": "Level II (Waspada)",
+      "jumlah": 0,
+      "daftar_gunungapi": []
+    },
+    {
+      "level": 3,
+      "status": "Level III (Siaga)",
+      "jumlah": 1,
+      "daftar_gunungapi": ["Merapi"]
+    },
+    {
+      "level": 4,
+      "status": "Level IV (Awas)",
+      "jumlah": 0,
+      "daftar_gunungapi": []
     }
-  ],
-  "source": "MAGMA Indonesia (Simulasi)",
-  "sourceUpdatedAt": "2026-12-12T06:00:00Z"
+  ]
 }
