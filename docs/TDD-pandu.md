@@ -1,12 +1,12 @@
 # Pandu: Technical Design Document (TDD)
 
-Versi: 1.1
+Versi: 1.2
 Lead proyek dan pemilik desain: Fajri. Keputusan akhir desain dan konflik antaranggota ada pada Fajri.
-Stack acuan: Next.js (App Router), TypeScript strict, Tailwind CSS, PostgreSQL, Prisma, Auth.js, Leaflet, Turf.js, Zod, TanStack Query, Lucide React, Vitest, Playwright.
+Stack aktual (sesuai `package.json`): Vite 6, React 18, TypeScript strict, Tailwind CSS 3, Dexie (IndexedDB), MapLibre GL, Turf.js, Lucide React, vite-plugin-pwa (deploy ke Vercel sebagai aplikasi SPA + PWA offline-first).
 
-Stack di atas adalah asumsi. Pada jam ke-0, cocokkan dengan `package.json` proyek yang sudah ada. Jika berbeda, pertahankan stack yang ada, perbarui baris ini, dan DILARANG migrasi framework, ORM, atau library peta.
+Catatan audit jam ke-0: stack di atas dipertahankan sesuai kode V1 yang sudah berjalan dan `AGENTS-pandu.md` bagian 1 (dilarang mengganti framework, ORM, atau library peta).
 
-Dokumen ini adalah sumber kebenaran untuk database, folder, kontrak API, aturan rute, dan UI. Jika kode berbeda, perbarui dokumen dengan persetujuan tim, lalu ubah kode.
+Dokumen ini adalah sumber kebenaran untuk penyimpanan lokal, folder, kontrak modul, aturan rute, dan UI. Jika kode berbeda, perbarui dokumen dengan persetujuan tim, lalu ubah kode.
 
 ---
 
@@ -14,7 +14,7 @@ Dokumen ini adalah sumber kebenaran untuk database, folder, kontrak API, aturan 
 
 | No | Keputusan | Alasan |
 |----|-----------|--------|
-| 1 | Mutasi lewat Route Handler (`src/app/api/**`), bukan Server Actions | Satu kontrak, mudah diuji, bisa dipanggil service worker |
+| 1 | Mutasi dan penyimpanan lokal lewat Dexie (`src/db/offlineDb.ts`) + sinkronisasi antrean (`syncQueue`) saat online | Offline-first PWA untuk area blank spot, siap deploy langsung ke Vercel |
 | 2 | Safe-routing memilih dan menyaring rute yang sudah dikurasi petugas, bukan membangun rute dari jaringan jalan | Selesai dalam 48 jam dan hasilnya bisa diverifikasi |
 | 3 | Geometri disimpan sebagai GeoJSON `jsonb`, dihitung dengan Turf.js | Tanpa PostGIS |
 | 4 | Client tidak pernah memanggil MAGMA langsung | Kredensial dan kuota dijaga server |
@@ -51,33 +51,27 @@ src/features/<fitur>/server/* -> Prisma -> PostgreSQL
 
 ```
 pandu/
-|-- AGENTS.md                              [S]
-|-- TDD.md                                 [S]
-|-- prisma/                                [S] (penjaga: Mervin)
-|-- public/sw.js, manifest.webmanifest     [Mervin]
+|-- docs/
+|   |-- AGENTS-pandu.md                    [S]
+|   `-- TDD-pandu.md                       [S]
+|-- index.html, vite.config.ts             [S]
+|-- tailwind.config.js                     [S]
+|-- public/
+|   `-- pwa-icon.svg                       [Mervin]
 |-- src/
-|   |-- app/
-|   |   |-- layout.tsx, globals.css        [S]
-|   |   |-- (auth)/login, register         [Mervin]
-|   |   |-- (main)/page.tsx                [Adi] (peta)
-|   |   |-- (main)/evakuasi/               [Irsyad]
-|   |   |-- (main)/laporan/                [Fajri]
-|   |   `-- api/
-|   |       |-- auth/, me/                 [Mervin]
-|   |       |-- hazard-zones/, cron/       [Adi]
-|   |       |-- routes/, evacuation-points/ [Irsyad]
-|   |       `-- field-reports/             [Fajri]
+|   |-- App.tsx, main.tsx, index.css       [S]
+|   |-- db/
+|   |   `-- offlineDb.ts                   [Mervin] (Dexie IndexedDB + syncQueue)
+|   |-- components/                        [Fajri / Adi]
+|   |-- data/                              [Irsyad]
+|   |-- services/                          [Adi / Irsyad]
+|   |-- types/                             [S]
 |   |-- features/
-|   |   |-- auth/                          [Mervin]
-|   |   |-- hazard-map/                    [Adi]
-|   |   |-- safe-routing/                  [Irsyad]
-|   |   |-- evacuation/                    [Irsyad]
-|   |   `-- field-reports/                 [Fajri]
+|   |   `-- auth/                          [Mervin] (sesi lokal, role PUBLIC/SAR, guard)
 |   `-- shared/
-|       |-- lib/        (prisma, env, session, http, rate-limit)  [Mervin]
-|       |-- contracts/  (tipe dan skema lintas fitur)             [S]
-|       `-- ui/         (Button, Input, Modal, Panel, Shell)      [Fajri]
-`-- tests/{unit,integration,e2e}/<fitur>
+|       |-- lib/                           [Mervin] (env, http, rate-limit, session, pwa-status)
+|       `-- contracts/                     [S] (geo.ts: LatLng, ZoneLevel, ZoneShape, BlockingReport)
+`-- tests/                                 [Mervin, Adi, Irsyad, Fajri]
 ```
 
 Isi setiap fitur:
@@ -399,21 +393,21 @@ export function buildMapsUrl(input: {
 4. Tema terang atau gelap mengikuti kode.
 5. Satu peran satu token, satu makna satu warna. Warna Zona Bahaya hanya bermakna Bahaya. Legenda, isian peta, chip, dan teks status memakai token yang sama.
 
-### 7.2 Tabel Token (diisi jam 0 dari kode)
+### 7.2 Tabel Token (diisi jam 0 dari `tailwind.config.js`)
 
 | Peran | Nama token di kode | Nilai |
 |-------|--------------------|-------|
-| Latar halaman | | |
-| Panel | | |
-| Garis tepi | | |
-| Teks utama | | |
-| Teks sekunder | | |
-| Aksi utama (tombol) | | |
-| Zona Bahaya | | |
-| Zona Rawan | | |
-| Zona Aman | | |
-| Rute direkomendasikan | | |
-| Titik longsor dan terblokir | | |
+| Latar halaman | `cmd-ivory` | `#F0EFE0` |
+| Panel | `cmd-well`, `cmd-cyan` | `#F8F7EE`, `#83D7EA` |
+| Garis tepi | `cmd-steel` | `#4688BD` |
+| Teks utama | `ink-primary` | `#162238` |
+| Teks sekunder | `ink-muted` | `#334A6E` |
+| Aksi utama (tombol) | `cmd-navy` | `#304B8E` |
+| Zona Bahaya | `hazard-red` | `#EF4444` |
+| Zona Rawan | `hazard-yellow` | `#EAB308` |
+| Zona Aman | `safe-emerald` | `#10B981` |
+| Rute direkomendasikan | `safe-emerald`, `cmd-navy` | `#10B981`, `#304B8E` |
+| Titik longsor dan terblokir | `hazard-red` | `#EF4444` |
 
 ### 7.3 Kontras dan Tampilan Zona
 
@@ -432,7 +426,7 @@ Legenda selalu terlihat. Kontrol, popup, dan marker bawaan Leaflet WAJIB di-over
 
 ### 7.4 Tipografi
 
-Font proyek: ikuti font yang sudah terpasang (baca dari `layout.tsx` atau konfigurasi tema) dan catat namanya di sini pada jam 0.
+Font proyek (dari `index.html` dan `tailwind.config.js`): `Fira Sans` (sans) dan `Fira Code` (mono).
 
 | Peran | Ukuran | Bobot |
 |-------|--------|-------|
