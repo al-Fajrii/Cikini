@@ -69,7 +69,6 @@ export function App() {
   const [volcanoStatus, setVolcanoStatus] = useState<VolcanoStatus>(DEFAULT_VOLCANO_STATUS);
   const [hazardZones, setHazardZones] = useState<HazardZoneRecord[]>([]);
   const [roadReports, setRoadReports] = useState<RoadReport[]>([]);
-  const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
 
   // Dynamic Safe-Routing state
   const [gpsOriginPoint, setGpsOriginPoint] = useState<TacticalPoint | null>(null);
@@ -109,6 +108,7 @@ export function App() {
 
   // Field Reports — Fajri (polling 15 detik, mock fallback, blockingReports untuk Irsyad)
   const { reports: fieldReports, loading: frLoading, error: frError, lastUpdated: frLastUpdated, isMock: frIsMock, refresh: frRefresh } = useFieldReports();
+  // Auth — Mervin: role SAR dari sesi aktif
   const { user } = useAuth();
   const isSar = user?.role === 'SAR';
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -189,8 +189,7 @@ export function App() {
   );
 
   const refreshPendingCount = useCallback(async () => {
-    const pending = await getPendingSyncItems();
-    setPendingSyncCount(pending.length);
+    await getPendingSyncItems();
   }, []);
 
   useEffect(() => {
@@ -501,12 +500,6 @@ export function App() {
                 <Radar className="h-3 w-3 text-[#059669] shrink-0" aria-hidden="true" />
                 GPS: CONNECTED • 12 ACTIVE FIELD UNITS
               </span>
-
-              {pendingSyncCount > 0 && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cmd-well border border-cmd-steel text-[10px] font-bold uppercase tracking-wider text-ink-primary tabular-telemetry">
-                  ANTREAN SYNC: {pendingSyncCount}
-                </span>
-              )}
             </div>
           </div>
         </div>
