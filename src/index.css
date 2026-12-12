@@ -1,0 +1,102 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #f0efe0;
+    color: #162238;
+    overscroll-behavior: contain;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  select,
+  input {
+    touch-action: manipulation;
+  }
+}
+
+@layer utilities {
+  .tactical-focus {
+    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-[#304B8E] focus-visible:ring-offset-1 focus-visible:ring-offset-[#F0EFE0];
+  }
+
+  .tabular-telemetry {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pb-safe {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+}
+
+/* Custom steel-navy scrollbars */
+.tactical-scroll {
+  overscroll-behavior: contain;
+}
+
+.tactical-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.tactical-scroll::-webkit-scrollbar-track {
+  background: rgba(131, 215, 234, 0.25);
+}
+
+.tactical-scroll::-webkit-scrollbar-thumb {
+  background: #4688bd;
+  border-radius: 9999px;
+}
+
+.tactical-scroll::-webkit-scrollbar-thumb:hover {
+  background: #304b8e;
+}
+
+/* Respect prefers-reduced-motion globally */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* MapLibre popup command ivory-steel theme override */
+.maplibregl-popup-content {
+  background: rgba(240, 239, 224, 0.97) !important;
+  color: #162238 !important;
+  border: 1.5px solid #4688bd !important;
+  border-radius: 0.75rem !important;
+  padding: 0.75rem 0.875rem !important;
+  box-shadow: 0 12px 28px rgba(22, 34, 56, 0.22) !important;
+  backdrop-filter: blur(12px);
+}
+
+.maplibregl-popup-tip {
+  border-top-color: #f0efe0 !important;
+  border-bottom-color: #f0efe0 !important;
+}
+
+.maplibregl-popup-close-button {
+  color: #334a6e !important;
+  font-size: 16px !important;
+  padding: 4px 8px !important;
+}
+
+.maplibregl-popup-close-button:hover {
+  color: #304b8e !important;
+  background: transparent !important;
+}
