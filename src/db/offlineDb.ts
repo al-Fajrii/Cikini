@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import type { AuthSessionRecord, AuthUserRecord } from '../features/auth/types';
 import type {
   EvacuationRouteResult,
   HazardZoneRecord,
@@ -11,6 +12,8 @@ class MagmaSarOfflineDB extends Dexie {
   roadReports!: Table<RoadReport, string>;
   cachedRoutes!: Table<EvacuationRouteResult, string>;
   syncQueue!: Table<SyncQueueItem, number>;
+  authUsers!: Table<AuthUserRecord, string>;
+  authSessions!: Table<AuthSessionRecord, string>;
 
   constructor() {
     super('MagmaSarTacticalDB');
@@ -20,6 +23,15 @@ class MagmaSarOfflineDB extends Dexie {
       roadReports: 'id, type, timestamp, synced, isBlocking',
       cachedRoutes: 'id, originId, destinationId, calculatedAt',
       syncQueue: '++id, action, createdAt',
+    });
+
+    this.version(2).stores({
+      hazardZones: 'id, type, severity, updatedAt',
+      roadReports: 'id, type, timestamp, synced, isBlocking',
+      cachedRoutes: 'id, originId, destinationId, calculatedAt',
+      syncQueue: '++id, action, createdAt',
+      authUsers: 'id, &email, role, createdAt',
+      authSessions: 'id, userId, expiresAt',
     });
   }
 }

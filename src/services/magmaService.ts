@@ -1,5 +1,10 @@
 import * as turf from '@turf/turf';
 import {
+  resolveMagmaMockMode,
+  validateExistingHazardZones,
+  validateExistingVolcanoStatus,
+} from '../features/hazard-map/server.ts';
+import {
   enqueueReportSync,
   getHazardZonesCache,
   getPendingSyncItems,
@@ -30,7 +35,7 @@ export const OBSTACLE_PRESETS: ObstaclePreset[] = [
     description: 'Badan jalan tertimbun material longsoran tanah & batuan vulkanik.',
     isBlocking: true,
     bufferMeters: 100,
-    accentClass: 'border-[#EB5A3C] bg-[#EB5A3C]/12 text-[#1F1A14] hover:bg-[#EB5A3C]/20',
+    accentClass: 'border-hazard-red bg-cmd-well text-ink-primary hover:bg-cmd-ivory',
   },
   {
     type: 'bridge_collapsed',
@@ -39,7 +44,7 @@ export const OBSTACLE_PRESETS: ObstaclePreset[] = [
     description: 'Struktur jembatan terputus atau amblas akibat aliran lahar hujan.',
     isBlocking: true,
     bufferMeters: 120,
-    accentClass: 'border-[#DF9755] bg-[#DF9755]/20 text-[#1F1A14] hover:bg-[#DF9755]/30',
+    accentClass: 'border-hazard-red bg-cmd-well text-ink-primary hover:bg-cmd-ivory',
   },
   {
     type: 'lahar_flood',
@@ -48,7 +53,7 @@ export const OBSTACLE_PRESETS: ObstaclePreset[] = [
     description: 'Perlintasan sungai meluap membawa material lahar vulkanik berbahaya.',
     isBlocking: true,
     bufferMeters: 180,
-    accentClass: 'border-[#DC2626] bg-red-500/15 text-[#1F1A14] hover:bg-red-500/25',
+    accentClass: 'border-hazard-red bg-cmd-well text-ink-primary hover:bg-cmd-ivory',
   },
   {
     type: 'fallen_tree',
@@ -57,7 +62,7 @@ export const OBSTACLE_PRESETS: ObstaclePreset[] = [
     description: 'Akses kendaraan SAR terhalang pohon tumbang atau tiang listrik.',
     isBlocking: true,
     bufferMeters: 100,
-    accentClass: 'border-[#B45309] bg-[#E7D283]/65 text-[#1F1A14] hover:bg-[#E7D283]',
+    accentClass: 'border-hazard-yellow bg-cmd-well text-ink-primary hover:bg-cmd-ivory',
   },
   {
     type: 'route_clear',
@@ -66,7 +71,7 @@ export const OBSTACLE_PRESETS: ObstaclePreset[] = [
     description: 'Verifikasi lapangan: ruas jalan bersih dan aman untuk kendaraan evakuasi.',
     isBlocking: false,
     bufferMeters: 0,
-    accentClass: 'border-[#059669] bg-emerald-500/15 text-[#1F1A14] hover:bg-emerald-500/25',
+    accentClass: 'border-safe-emerald bg-cmd-ivory text-ink-primary hover:bg-cmd-well',
   },
 ];
 
@@ -158,10 +163,10 @@ export const DEFAULT_VOLCANO_STATUS: VolcanoStatus = {
   seismicEvents24h: 142,
   lavaDomeVolumeM3: 2_380_000,
   ashColumnHeightM: 1200,
-  windDirection: 'Barat Daya – Barat',
+  windDirection: 'Barat Daya - Barat',
   recommendation:
     'Radius 5 KM dari puncak dikosongkan. Waspada guguran lava, awan panas guguran (APG), dan bahaya lahar pada sungai berhulu Merapi.',
-  source: 'API MAGMA Indonesia (PVMBG • ESDM)',
+  source: 'API MAGMA Indonesia (PVMBG / ESDM)',
   updatedAt: new Date().toISOString(),
 };
 
@@ -183,7 +188,7 @@ export function buildWindAshPlumePolygon(
   ring.push(peakCoords);
   return turf.polygon([ring], {
     id: 'ash-plume-wind-sector',
-    name: 'Sektor Sebaran Abu & Gas Vulkanik (Arah Angin BD–Barat)',
+    name: 'Sektor Sebaran Abu dan Gas Vulkanik (Arah Angin BD - Barat)',
     type: 'ash_plume_zone',
   });
 }
@@ -264,7 +269,7 @@ export function generateMockHazardZones(): HazardZoneRecord[] {
     ],
     {
       id: 'landslide-ne-selo',
-      name: 'Zona Rawan Longsor Tebing Selo – Cepogo',
+      name: 'Zona Rawan Longsor Tebing Selo - Cepogo',
       type: 'landslide_zone',
     }
   );
@@ -283,7 +288,7 @@ export function generateMockHazardZones(): HazardZoneRecord[] {
     ],
     {
       id: 'landslide-south-turgo',
-      name: 'Zona Gerakan Tanah Alur Kali Boyong – Turgo',
+      name: 'Zona Gerakan Tanah Alur Kali Boyong - Turgo',
       type: 'landslide_zone',
     }
   );
@@ -329,16 +334,16 @@ export function generateMockHazardZones(): HazardZoneRecord[] {
   ) {
     records.push({
       id: 'lahar-kali-boyong',
-      name: 'Alur Lahar & APG Kali Boyong – Bebeng',
+      name: 'Alur Lahar dan APG Kali Boyong - Bebeng',
       type: 'lahar_corridor',
       severity: 'KRITIS',
       description:
-        'Jalur utama luncuran awan panas guguran (APG) dan banjir lahar hujan sektor selatan–barat daya.',
+        'Jalur utama luncuran awan panas guguran (APG) dan banjir lahar hujan sektor selatan - barat daya.',
       geometry: {
         type: 'Feature',
         properties: {
           id: 'lahar-kali-boyong',
-          name: 'Alur Lahar & APG Kali Boyong – Bebeng',
+          name: 'Alur Lahar dan APG Kali Boyong - Bebeng',
           type: 'lahar_corridor',
         },
         geometry: laharBoyongBuffer.geometry,
@@ -377,11 +382,11 @@ export function generateMockHazardZones(): HazardZoneRecord[] {
   records.push(
     {
       id: 'ash-plume-wind-sector',
-      name: 'Sektor Sebaran Abu Pekat (Angin BD – Barat)',
+      name: 'Sektor Sebaran Abu Pekat (Angin BD - Barat)',
       type: 'ash_plume_zone',
       severity: 'TINGGI',
       description:
-        'Zona penurunan jarak pandang & paparan abu vulkanik pekat mengikuti arah angin kawah.',
+        'Zona penurunan jarak pandang dan paparan abu vulkanik pekat mengikuti arah angin kawah.',
       geometry: ashPlumeSector,
       updatedAt: now,
       source: 'BMKG & MAGMA Indonesia',
@@ -399,7 +404,7 @@ export function generateMockHazardZones(): HazardZoneRecord[] {
     },
     {
       id: 'landslide-ne-selo',
-      name: 'Zona Rawan Longsor Tebing Selo – Cepogo',
+      name: 'Zona Rawan Longsor Tebing Selo - Cepogo',
       type: 'landslide_zone',
       severity: 'TINGGI',
       description:
@@ -410,7 +415,7 @@ export function generateMockHazardZones(): HazardZoneRecord[] {
     },
     {
       id: 'landslide-south-turgo',
-      name: 'Zona Gerakan Tanah Alur Kali Boyong – Turgo',
+      name: 'Zona Gerakan Tanah Alur Kali Boyong - Turgo',
       type: 'landslide_zone',
       severity: 'MENENGAH',
       description:
@@ -522,29 +527,26 @@ export async function fetchVolcanoStatus(isOffline: boolean): Promise<{
   status: VolcanoStatus;
   fromLiveApi: boolean;
 }> {
-  if (!isOffline) {
+  const useMock = resolveMagmaMockMode();
+  if (!isOffline && !useMock) {
     try {
-      const data = await fetchJsonWithTimeout<Partial<VolcanoStatus>>(
-        `${API_BASE_URL}/api/magma/status`
-      );
-      if (data && data.name && data.alertLevel) {
+      const raw = await fetchJsonWithTimeout<unknown>(`${API_BASE_URL}/api/magma/status`);
+      const validated = validateExistingVolcanoStatus(raw, DEFAULT_VOLCANO_STATUS);
+      if (validated) {
         return {
-          status: {
-            ...DEFAULT_VOLCANO_STATUS,
-            ...data,
-            updatedAt: data.updatedAt ?? new Date().toISOString(),
-          },
+          status: validated,
           fromLiveApi: true,
         };
       }
     } catch {
-      // Fallback ke data mock realistis jika backend Laravel belum aktif
+      // Pertahankan data simulasi default bila respons gagal atau tidak valid (I-MGM-01)
     }
   }
 
   return {
     status: {
       ...DEFAULT_VOLCANO_STATUS,
+      source: `${DEFAULT_VOLCANO_STATUS.source} (Data simulasi)`,
       updatedAt: new Date().toISOString(),
     },
     fromLiveApi: false,
@@ -555,17 +557,17 @@ export async function fetchHazardZones(isOffline: boolean): Promise<{
   zones: HazardZoneRecord[];
   source: 'api' | 'cache' | 'mock';
 }> {
-  if (!isOffline) {
+  const useMock = resolveMagmaMockMode();
+  if (!isOffline && !useMock) {
     try {
-      const data = await fetchJsonWithTimeout<HazardZoneRecord[]>(
-        `${API_BASE_URL}/api/magma/hazards`
-      );
-      if (Array.isArray(data) && data.length > 0) {
-        await saveHazardZonesCache(data);
-        return { zones: data, source: 'api' };
+      const raw = await fetchJsonWithTimeout<unknown>(`${API_BASE_URL}/api/magma/hazards`);
+      const validated = validateExistingHazardZones(raw);
+      if (validated) {
+        await saveHazardZonesCache(validated);
+        return { zones: validated, source: 'api' };
       }
     } catch {
-      // Lanjut ke IndexedDB cache atau mock Merapi
+      // Pertahankan cache lokal yang valid jika API gagal atau respons tidak valid (I-MGM-01)
     }
   }
 
