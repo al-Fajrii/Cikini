@@ -35,6 +35,7 @@ import type {
   TacticalPoint,
   VolcanoStatus,
 } from './types/tactical';
+import { useFieldReports, ReportsPanel, CreateReportModal } from './features/field-reports';
 
 function formatDateTimeWib(date: Date): string {
   const datePart = date.toLocaleDateString('id-ID', {
@@ -102,6 +103,13 @@ export function App() {
   // Desktop panel state & Mobile bottom-sheet state (agar peta mobile bebas halangan saat awal)
   const [showDesktopRightPanel, setShowDesktopRightPanel] = useState<boolean>(true);
   const [mobileSheet, setMobileSheet] = useState<'none' | 'controls' | 'reports'>('none');
+
+  // Field Reports — Fajri (polling 15 detik, mock fallback, blockingReports untuk Irsyad)
+  const { reports: fieldReports, loading: frLoading, error: frError, lastUpdated: frLastUpdated, isMock: frIsMock, refresh: frRefresh } = useFieldReports();
+  // TODO Jam 28: ganti dengan auth Mervin — requireRole('SAR')
+  const isSar = true;
+  const [isCreateReportOpen, setIsCreateReportOpen] = useState(false);
+  const [pickedLocation] = useState<{ lat: number; lng: number } | null>(null);
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -664,17 +672,18 @@ export function App() {
             />
           </div>
 
-          {/* RIGHT PANEL: LAPORAN LAPANGAN REAL-TIME + ONE-TAP & NAVIGASI REGU */}
+          {/* RIGHT PANEL: LAPORAN LAPANGAN — Fajri */}
           {showDesktopRightPanel && (
             <div className="flex h-full min-h-0 ml-auto">
-              <RightReportFeed
-                reports={roadReports}
-                selectedReportId={selectedReportId}
-                onSelectReport={handleSelectReport}
-                pendingSyncCount={pendingSyncCount}
-                onOpenOneTapModal={() => setIsReportModalOpen(true)}
-                onToggleSquadNavigation={handleToggleSquadNavigation}
-                isSquadNavigating={isSquadNavigating}
+              <ReportsPanel
+                reports={fieldReports}
+                loading={frLoading}
+                error={frError}
+                lastUpdated={frLastUpdated}
+                isMock={frIsMock}
+                isSar={isSar}
+                onRefresh={frRefresh}
+                onCreateClick={() => setIsCreateReportOpen(true)}
                 onClose={() => setShowDesktopRightPanel(false)}
               />
             </div>
@@ -710,17 +719,15 @@ export function App() {
                   onCloseMobile={() => setMobileSheet('none')}
                 />
               ) : (
-                <RightReportFeed
-                  reports={roadReports}
-                  selectedReportId={selectedReportId}
-                  onSelectReport={handleSelectReport}
-                  pendingSyncCount={pendingSyncCount}
-                  onOpenOneTapModal={() => {
-                    setMobileSheet('none');
-                    setIsReportModalOpen(true);
-                  }}
-                  onToggleSquadNavigation={handleToggleSquadNavigation}
-                  isSquadNavigating={isSquadNavigating}
+                <ReportsPanel
+                  reports={fieldReports}
+                  loading={frLoading}
+                  error={frError}
+                  lastUpdated={frLastUpdated}
+                  isMock={frIsMock}
+                  isSar={isSar}
+                  onRefresh={frRefresh}
+                  onCreateClick={() => { setMobileSheet('none'); setIsCreateReportOpen(true); }}
                   onClose={() => setMobileSheet('none')}
                 />
               )}
@@ -752,9 +759,7 @@ export function App() {
 
             <button
               type="button"
-              onClick={() =>
-                setMobileSheet((prev) => (prev === 'reports' ? 'none' : 'reports'))
-              }
+              onClick={() => setMobileSheet((prev) => (prev === 'reports' ? 'none' : 'reports'))}
               aria-expanded={mobileSheet === 'reports'}
               className={`tactical-focus cursor-pointer min-h-[48px] px-3.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors duration-150 ${
                 mobileSheet === 'reports'
@@ -763,20 +768,22 @@ export function App() {
               }`}
             >
               <Radio className="h-4 w-4 text-[#304B8E]" aria-hidden="true" />
-              <span>Feed</span>
+              <span>Laporan</span>
               <span className="px-1.5 py-0.5 rounded-full bg-[#F0EFE0] text-[10px] font-mono tabular-telemetry text-[#162238]">
-                {roadReports.length}
+                {fieldReports.filter((r) => !r.resolvedAt).length}
               </span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setIsReportModalOpen(true)}
-              className="tactical-focus cursor-pointer min-h-[48px] px-4 rounded-xl bg-[#304B8E] hover:bg-[#253B73] active:brightness-95 text-white font-extrabold text-xs uppercase tracking-wider shadow-navy-glow flex items-center justify-center gap-2 transition-colors duration-150"
-            >
-              <AlertOctagon className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">LAPOR ONE-TAP</span>
-            </button>
+            {isSar && (
+              <button
+                type="button"
+                onClick={() => { setMobileSheet('none'); setIsCreateReportOpen(true); }}
+                className="tactical-focus cursor-pointer min-h-[48px] px-4 rounded-xl bg-[#304B8E] hover:bg-[#253B73] active:brightness-95 text-white font-extrabold text-xs uppercase tracking-wider shadow-navy-glow flex items-center justify-center gap-2 transition-colors duration-150"
+              >
+                <AlertOctagon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">BUAT LAPORAN</span>
+              </button>
+            )}
           </div>
         </nav>
 
@@ -800,6 +807,14 @@ export function App() {
         defaultCoordinates={defaultOneTapCoords}
         isOffline={isOffline}
         onSubmitOneTap={handleSubmitOneTapReport}
+      />
+
+      {/* CREATE FIELD REPORT MODAL — Fajri, SAR only */}
+      <CreateReportModal
+        open={isCreateReportOpen}
+        onClose={() => setIsCreateReportOpen(false)}
+        onCreated={() => { void frRefresh(); showToast('Laporan lapangan berhasil dikirim.'); }}
+        pickedLocation={pickedLocation}
       />
     </div>
   );
