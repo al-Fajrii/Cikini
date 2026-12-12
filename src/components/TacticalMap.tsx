@@ -81,12 +81,6 @@ function buildVolcanoRadarRingsGeoJson(): FeatureCollection<Geometry> {
   };
 }
 
-const VEHICLE_PROFILE_BADGE: Record<string, string> = {
-  evac_truck: 'TRUK / AMBULANS',
-  tactical_4x4: 'TAKTIS 4X4 SAR',
-  recon_trail: 'TRAIL / RECON',
-};
-
 function formatTimeWib(iso: string): string {
   try {
     return (
@@ -553,9 +547,9 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: OPENFREEMAP_STYLES['ofm-liberty'],
-      center: [110.448, -7.526],
-      zoom: 11.75,
-      pitch: 28,
+      center: [110.45, -7.545],
+      zoom: 11.1,
+      pitch: 0,
       bearing: 0,
       attributionControl: false,
     });
@@ -634,6 +628,21 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
   useEffect(() => {
     const map = mapRef.current;
+    if (!map || typeof window === 'undefined') return;
+    if (window.innerWidth >= 1024) {
+      map.setPadding({
+        top: 64,
+        bottom: 130,
+        left: leftSidebarOpen ? 310 : 16,
+        right: rightSidebarOpen ? 330 : 16,
+      });
+    } else {
+      map.setPadding({ top: 16, bottom: 130, left: 16, right: 16 });
+    }
+  }, [leftSidebarOpen, rightSidebarOpen]);
+
+  useEffect(() => {
+    const map = mapRef.current;
     if (!map) return;
 
     if (isFirstStyleRef.current) {
@@ -666,7 +675,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     }
   }, [syncGeoJsonData]);
 
-  // Label zona memakai DOM textContent (tanpa innerHTML)
+  // Label zona ditempatkan pada kuadran terpisah agar tidak saling bertumpuk
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -682,32 +691,32 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     }> = [
       {
         visible: layers.volcanicHazard,
-        coords: [110.446, -7.556],
+        coords: [110.422, -7.564],
         title: 'BAHAYA KRB III',
         borderClass: 'border-hazard-red',
       },
       {
         visible: layers.laharAndAsh,
-        coords: [110.427, -7.614],
+        coords: [110.418, -7.628],
         title: 'BAHAYA LAHAR',
         borderClass: 'border-hazard-red',
       },
       {
         visible: layers.laharAndAsh,
-        coords: [110.382, -7.562],
+        coords: [110.365, -7.562],
         title: 'RAWAN ABU',
         borderClass: 'border-hazard-yellow',
       },
       {
         visible: layers.landslideZone,
-        coords: [110.488, -7.496],
+        coords: [110.495, -7.492],
         title: 'RAWAN LONGSOR',
         borderClass: 'border-hazard-yellow',
       },
       {
         visible: true,
-        coords: [110.492, -7.486],
-        title: 'AMAN (POSKO / TEA)',
+        coords: [110.506, -7.516],
+        title: 'AMAN',
         borderClass: 'border-safe-emerald',
       },
     ];
@@ -717,7 +726,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       const el = document.createElement('div');
       el.className = 'pointer-events-none select-none';
       const box = document.createElement('div');
-      box.className = `px-2 py-1 rounded-[4px] bg-cmd-ivory border-2 ${badge.borderClass} text-[14px] font-bold text-ink-primary`;
+      box.className = `px-1.5 py-0.5 rounded-[4px] bg-cmd-ivory/90 border-2 ${badge.borderClass} text-[14px] font-bold text-ink-primary whitespace-nowrap`;
       box.textContent = badge.title;
       el.appendChild(box);
 
@@ -728,37 +737,13 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     }
   }, [layers.volcanicHazard, layers.laharAndAsh, layers.landslideZone]);
 
-  // Label rute aktif memakai DOM textContent
+  // Label rute aktif tidak dirender melayang di tengah peta agar tidak menutupi marker sekitar Merapi
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-
     routeBadgeMarkerRef.current?.remove();
     routeBadgeMarkerRef.current = null;
-
-    if (!activeRoute || !layers.evacuationRoute) return;
-    const coords = activeRoute.routeGeoJson.geometry.coordinates;
-    if (coords.length < 2) return;
-
-    const mid = coords[Math.floor(coords.length / 2)];
-    const isSafe = activeRoute.safetyStatus === 'AMAN';
-    const profileLabel = VEHICLE_PROFILE_BADGE[activeRoute.vehicleProfile] ?? 'REGU SAR';
-
-    const el = document.createElement('div');
-    el.className = 'pointer-events-none select-none';
-    const box = document.createElement('div');
-    box.className = `px-3 py-1.5 rounded-[4px] bg-cmd-ivory border-2 ${
-      isSafe ? 'border-safe-emerald' : 'border-cmd-navy'
-    } text-center text-[14px] font-bold text-ink-primary`;
-    box.textContent = `RUTE (${profileLabel}) ${activeRoute.safetyStatus} - ${activeRoute.distanceKm.toFixed(1)} KM`;
-    el.appendChild(box);
-
-    routeBadgeMarkerRef.current = new maplibregl.Marker({ element: el })
-      .setLngLat([mid[0], mid[1]])
-      .addTo(map);
   }, [activeRoute, layers.evacuationRoute]);
 
-  // Marker titik taktis memakai DOM textContent & setDOMContent
+  // Marker titik taktis ringkas (teks tampil saat hover/fokus dan di popup klik)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -770,12 +755,19 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       const el = document.createElement('button');
       el.type = 'button';
       el.className =
-        'min-h-[48px] flex items-center cursor-pointer focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cmd-navy focus-visible:outline-offset-2';
+        'group relative min-h-[48px] min-w-[48px] flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cmd-navy focus-visible:outline-offset-2';
       el.setAttribute('aria-label', pt.name);
+
+      const dot = document.createElement('span');
+      dot.className =
+        pt.category === 'shelter' || pt.category === 'command_post'
+          ? 'h-4 w-4 rounded-[4px] bg-safe-emerald border-2 border-cmd-ivory'
+          : 'h-3.5 w-3.5 rounded-full bg-cmd-navy border-2 border-cmd-ivory';
+      el.appendChild(dot);
 
       const pill = document.createElement('span');
       pill.className =
-        'px-2.5 py-1 rounded-[4px] bg-cmd-ivory border-2 border-cmd-navy text-[14px] font-bold text-ink-primary whitespace-nowrap';
+        'hidden group-hover:inline-block group-focus-visible:inline-block absolute left-10 z-20 px-2 py-0.5 rounded-[4px] bg-cmd-ivory border-2 border-cmd-navy text-[14px] font-bold text-ink-primary whitespace-nowrap';
       pill.textContent =
         pt.category === 'command_post' ? 'POSKO UTAMA SELO' : pt.shortName.toUpperCase();
       el.appendChild(pill);
@@ -799,7 +791,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     }
   }, [tacticalPoints]);
 
-  // Marker laporan lapangan memakai DOM textContent & setDOMContent (tanpa innerHTML / setHTML)
+  // Marker laporan lapangan ringkas (label teks tampil saat hover/fokus atau saat dipilih)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -814,23 +806,26 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       const el = document.createElement('button');
       el.type = 'button';
       el.className =
-        'min-h-[48px] min-w-[48px] flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cmd-navy focus-visible:outline-offset-2';
+        'group relative min-h-[48px] min-w-[48px] flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cmd-navy focus-visible:outline-offset-2';
       el.setAttribute('aria-label', `${rep.label} - ${rep.unitName}`);
 
       const badge = document.createElement('span');
       if (rep.isBlocking) {
-        badge.className = `inline-flex items-center gap-1.5 px-2 py-1 rounded-[4px] bg-cmd-well border-[4px] border-hazard-red text-[14px] font-bold text-ink-primary whitespace-nowrap ${
+        badge.className = `inline-flex items-center justify-center p-1.5 rounded-[4px] bg-cmd-well border-[3px] border-hazard-red text-[14px] font-bold text-ink-primary ${
           isSelected ? 'outline outline-[3px] outline-cmd-navy' : ''
         }`;
         badge.appendChild(createWarningTriangleElement());
         const textSpan = document.createElement('span');
+        textSpan.className = isSelected
+          ? 'ml-1 whitespace-nowrap'
+          : 'hidden group-hover:inline group-focus-visible:inline ml-1 whitespace-nowrap';
         textSpan.textContent = `Terblokir: ${rep.sector}`;
         badge.appendChild(textSpan);
       } else {
-        badge.className = `inline-flex items-center px-2 py-1 rounded-[4px] bg-cmd-ivory border-2 border-safe-emerald text-[14px] font-bold text-ink-primary whitespace-nowrap ${
+        badge.className = `inline-flex items-center justify-center px-2 py-1 rounded-[4px] bg-cmd-ivory border-2 border-safe-emerald text-[14px] font-bold text-ink-primary whitespace-nowrap ${
           isSelected ? 'outline outline-[3px] outline-cmd-navy' : ''
         }`;
-        badge.textContent = `Aman: ${rep.sector}`;
+        badge.textContent = isSelected ? `Aman: ${rep.sector}` : 'Aman';
       }
       el.appendChild(badge);
 
@@ -959,37 +954,41 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         </div>
       </div>
 
-      {/* Legenda selalu terlihat */}
+      {/* Legenda selalu terlihat, ringkas 2 kolom agar tidak menutupi area peta */}
       <aside
         aria-label="Legenda peta dan batasan resmi"
-        className={`pointer-events-auto absolute bottom-20 md:bottom-4 z-10 max-w-[270px] transition-[opacity,transform] duration-150 ${
+        className={`pointer-events-auto absolute bottom-20 md:bottom-4 z-10 max-w-[330px] transition-[opacity,transform] duration-150 ${
           rightSidebarOpen ? 'lg:right-[336px] right-3' : 'right-3'
         }`}
       >
-        <div className="rounded-[4px] bg-cmd-ivory border-2 border-cmd-steel px-3 py-2.5 space-y-1.5 text-[14px] text-ink-primary">
-          <div className="flex items-center gap-1.5 font-bold">
-            <ShieldAlert className="h-4 w-4 text-ink-primary shrink-0" aria-hidden="true" />
-            <span>Legenda Peta</span>
+        <div className="rounded-[4px] bg-cmd-ivory border-2 border-cmd-steel px-3 py-2 space-y-1.5 text-[14px] text-ink-primary">
+          <div className="flex items-center justify-between gap-2 font-bold">
+            <span className="flex items-center gap-1.5">
+              <ShieldAlert className="h-4 w-4 text-ink-primary shrink-0" aria-hidden="true" />
+              <span>Legenda Peta</span>
+            </span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="h-3.5 w-5 rounded-[4px] bg-hazard-red/55 border-[3px] border-hazard-red shrink-0" />
-            <span className="font-bold">BAHAYA (KRB III / Lahar)</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="h-3.5 w-5 rounded-[4px] bg-hazard-yellow/40 border-2 border-dashed border-hazard-yellow shrink-0" />
-            <span className="font-bold">RAWAN (Longsor / Abu)</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="h-3.5 w-5 rounded-[4px] bg-safe-emerald/25 border-2 border-dotted border-safe-emerald shrink-0" />
-            <span className="font-bold">AMAN (Posko / TEA)</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="h-1.5 w-5 rounded-[4px] bg-safe-emerald shrink-0" />
-            <span className="font-bold">Rute SAR Terverifikasi</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <TriangleAlert className="h-4 w-4 text-ink-primary shrink-0" aria-hidden="true" />
-            <span className="font-bold">Terblokir</span>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+            <div className="flex items-center gap-1.5">
+              <span className="h-3.5 w-4 rounded-[4px] bg-hazard-red/55 border-[3px] border-hazard-red shrink-0" />
+              <span className="font-bold">BAHAYA</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="h-3.5 w-4 rounded-[4px] bg-hazard-yellow/40 border-2 border-dashed border-hazard-yellow shrink-0" />
+              <span className="font-bold">RAWAN</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="h-3.5 w-4 rounded-[4px] bg-safe-emerald/25 border-2 border-dotted border-safe-emerald shrink-0" />
+              <span className="font-bold">AMAN</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="h-1.5 w-4 rounded-[4px] bg-safe-emerald shrink-0" />
+              <span className="font-bold">Rute SAR</span>
+            </div>
+            <div className="flex items-center gap-1.5 col-span-2">
+              <TriangleAlert className="h-4 w-4 text-ink-primary shrink-0" aria-hidden="true" />
+              <span className="font-bold">Terblokir (klik pin untuk detail)</span>
+            </div>
           </div>
           <div className="pt-1 border-t border-cmd-steel text-[14px] text-ink-muted">
             Area tanpa zona bukan Zona Aman.
