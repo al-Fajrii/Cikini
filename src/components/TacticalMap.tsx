@@ -410,6 +410,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   rightSidebarOpen,
 }) => {
   const [basemapMode, setBasemapMode] = useState<OpenFreeMapMode>('ofm-liberty');
+  const [showZoneLabels, setShowZoneLabels] = useState<boolean>(true);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const styleReadyRef = useRef<boolean>(false);
@@ -569,6 +570,10 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       }
     });
 
+    map.on('zoom', () => {
+      setShowZoneLabels(map.getZoom() >= 10.6);
+    });
+
     map.on('style.load', () => {
       styleReadyRef.current = true;
       try {
@@ -589,14 +594,17 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       const volcanoEl = document.createElement('button');
       volcanoEl.type = 'button';
       volcanoEl.className =
-        'min-h-[48px] min-w-[48px] flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cmd-navy focus-visible:outline-offset-2';
+        'h-12 w-12 cursor-pointer focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cmd-navy focus-visible:outline-offset-2';
       volcanoEl.setAttribute('aria-label', 'Puncak Gunung Merapi');
 
+      const volcanoInner = document.createElement('span');
+      volcanoInner.className = 'relative flex h-12 w-12 items-center justify-center';
       const volcanoTag = document.createElement('span');
       volcanoTag.className =
-        'px-2.5 py-1 rounded-[4px] bg-cmd-ivory border-2 border-hazard-red text-[14px] font-bold text-ink-primary';
+        'px-2 py-0.5 rounded-[4px] bg-cmd-ivory border-2 border-hazard-red text-[14px] font-bold text-ink-primary whitespace-nowrap';
       volcanoTag.textContent = 'MERAPI';
-      volcanoEl.appendChild(volcanoTag);
+      volcanoInner.appendChild(volcanoTag);
+      volcanoEl.appendChild(volcanoInner);
 
       const volcanoPopup = new maplibregl.Popup({ offset: 20 }).setDOMContent(
         createPopupDom('Puncak Gunung Merapi', [
@@ -605,7 +613,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         ])
       );
 
-      volcanoMarkerRef.current = new maplibregl.Marker({ element: volcanoEl })
+      volcanoMarkerRef.current = new maplibregl.Marker({ element: volcanoEl, anchor: 'center' })
         .setLngLat(MERAPI_PEAK_COORDS)
         .setPopup(volcanoPopup)
         .addTo(map);
@@ -675,13 +683,15 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     }
   }, [syncGeoJsonData]);
 
-  // Label zona ditempatkan pada kuadran terpisah agar tidak saling bertumpuk
+  // Label zona disembunyikan saat zoom jauh dan memakai root tetap agar anchor tidak bergeser
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
     zoneLabelMarkersRef.current.forEach((m) => m.remove());
     zoneLabelMarkersRef.current = [];
+
+    if (!showZoneLabels) return;
 
     const badges: Array<{
       visible: boolean;
@@ -724,18 +734,21 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     for (const badge of badges) {
       if (!badge.visible) continue;
       const el = document.createElement('div');
-      el.className = 'pointer-events-none select-none';
+      el.className = 'pointer-events-none select-none h-0 w-0';
+      const inner = document.createElement('div');
+      inner.className = 'relative flex items-center justify-center';
       const box = document.createElement('div');
       box.className = `px-1.5 py-0.5 rounded-[4px] bg-cmd-ivory/90 border-2 ${badge.borderClass} text-[14px] font-bold text-ink-primary whitespace-nowrap`;
       box.textContent = badge.title;
-      el.appendChild(box);
+      inner.appendChild(box);
+      el.appendChild(inner);
 
-      const marker = new maplibregl.Marker({ element: el })
+      const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
         .setLngLat(badge.coords)
         .addTo(map);
       zoneLabelMarkersRef.current.push(marker);
     }
-  }, [layers.volcanicHazard, layers.laharAndAsh, layers.landslideZone]);
+  }, [layers.volcanicHazard, layers.laharAndAsh, layers.landslideZone, showZoneLabels]);
 
   // Label rute aktif tidak dirender melayang di tengah peta agar tidak menutupi marker sekitar Merapi
   useEffect(() => {
@@ -754,23 +767,28 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     for (const pt of tacticalPoints) {
       const el = document.createElement('button');
       el.type = 'button';
+      // Jangan pasang class relative pada root marker agar position:absolute MapLibre tidak tertimpa
       el.className =
-        'group relative min-h-[48px] min-w-[48px] flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cmd-navy focus-visible:outline-offset-2';
+        'group h-12 w-12 cursor-pointer focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cmd-navy focus-visible:outline-offset-2';
       el.setAttribute('aria-label', pt.name);
+
+      const inner = document.createElement('span');
+      inner.className = 'relative flex h-12 w-12 items-center justify-center';
 
       const dot = document.createElement('span');
       dot.className =
         pt.category === 'shelter' || pt.category === 'command_post'
           ? 'h-4 w-4 rounded-[4px] bg-safe-emerald border-2 border-cmd-ivory'
           : 'h-3.5 w-3.5 rounded-full bg-cmd-navy border-2 border-cmd-ivory';
-      el.appendChild(dot);
+      inner.appendChild(dot);
 
       const pill = document.createElement('span');
       pill.className =
-        'hidden group-hover:inline-block group-focus-visible:inline-block absolute left-10 z-20 px-2 py-0.5 rounded-[4px] bg-cmd-ivory border-2 border-cmd-navy text-[14px] font-bold text-ink-primary whitespace-nowrap';
+        'hidden group-hover:inline-block group-focus-visible:inline-block absolute left-11 z-20 px-2 py-0.5 rounded-[4px] bg-cmd-ivory border-2 border-cmd-navy text-[14px] font-bold text-ink-primary whitespace-nowrap';
       pill.textContent =
         pt.category === 'command_post' ? 'POSKO UTAMA SELO' : pt.shortName.toUpperCase();
-      el.appendChild(pill);
+      inner.appendChild(pill);
+      el.appendChild(inner);
 
       const lines = [pt.description];
       if (pt.capacity) {
@@ -782,7 +800,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         createPopupDom(pt.name, lines)
       );
 
-      const marker = new maplibregl.Marker({ element: el })
+      const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
         .setLngLat(pt.coordinates)
         .setPopup(popup)
         .addTo(map);
@@ -791,7 +809,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     }
   }, [tacticalPoints]);
 
-  // Marker laporan lapangan ringkas (label teks tampil saat hover/fokus atau saat dipilih)
+  // Marker laporan lapangan: root tetap h-12 w-12 agar anchor tidak bergeser saat zoom
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -806,8 +824,11 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       const el = document.createElement('button');
       el.type = 'button';
       el.className =
-        'group relative min-h-[48px] min-w-[48px] flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cmd-navy focus-visible:outline-offset-2';
+        'group h-12 w-12 cursor-pointer focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cmd-navy focus-visible:outline-offset-2';
       el.setAttribute('aria-label', `${rep.label} - ${rep.unitName}`);
+
+      const inner = document.createElement('span');
+      inner.className = 'relative flex h-12 w-12 items-center justify-center';
 
       const badge = document.createElement('span');
       if (rep.isBlocking) {
@@ -815,19 +836,24 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
           isSelected ? 'outline outline-[3px] outline-cmd-navy' : ''
         }`;
         badge.appendChild(createWarningTriangleElement());
+
         const textSpan = document.createElement('span');
-        textSpan.className = isSelected
-          ? 'ml-1 whitespace-nowrap'
-          : 'hidden group-hover:inline group-focus-visible:inline ml-1 whitespace-nowrap';
+        textSpan.className = `${
+          isSelected
+            ? 'inline-block'
+            : 'hidden group-hover:inline-block group-focus-visible:inline-block'
+        } absolute left-11 z-20 px-2 py-0.5 rounded-[4px] bg-cmd-well border-2 border-hazard-red text-[14px] font-bold text-ink-primary whitespace-nowrap`;
         textSpan.textContent = `Terblokir: ${rep.sector}`;
-        badge.appendChild(textSpan);
+        inner.appendChild(badge);
+        inner.appendChild(textSpan);
       } else {
-        badge.className = `inline-flex items-center justify-center px-2 py-1 rounded-[4px] bg-cmd-ivory border-2 border-safe-emerald text-[14px] font-bold text-ink-primary whitespace-nowrap ${
+        badge.className = `inline-flex items-center justify-center px-2 py-0.5 rounded-[4px] bg-cmd-ivory border-2 border-safe-emerald text-[14px] font-bold text-ink-primary whitespace-nowrap ${
           isSelected ? 'outline outline-[3px] outline-cmd-navy' : ''
         }`;
-        badge.textContent = isSelected ? `Aman: ${rep.sector}` : 'Aman';
+        badge.textContent = 'Aman';
+        inner.appendChild(badge);
       }
-      el.appendChild(badge);
+      el.appendChild(inner);
 
       el.addEventListener('click', () => {
         onSelectReport(rep);
@@ -843,7 +869,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         ])
       );
 
-      const marker = new maplibregl.Marker({ element: el })
+      const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
         .setLngLat(rep.coordinates)
         .setPopup(popup)
         .addTo(map);
